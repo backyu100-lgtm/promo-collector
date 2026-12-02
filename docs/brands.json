@@ -164,6 +164,12 @@
      "name": "넘버즈인",
      "url": "https://www.qoo10.jp/shop/numbuzin",
      "active": true
+    },
+    {
+     "id": "luluhana",
+     "name": "리쥬란",
+     "url": "https://www.qoo10.jp/shop/luluhana",
+     "active": true
     }
    ]
   },
