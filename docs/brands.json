@@ -56,6 +56,12 @@
      "name": "어노브",
      "url": "https://www.qoo10.jp/shop/unove",
      "active": true
+    },
+    {
+     "id": "cosrx",
+     "name": "코스알엑스",
+     "url": "https://www.qoo10.jp/shop/cosrx",
+     "active": true
     }
    ]
   },
