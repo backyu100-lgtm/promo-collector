@@ -68,6 +68,12 @@
      "name": "토리든",
      "url": "https://www.qoo10.jp/shop/torriden",
      "active": true
+    },
+    {
+     "id": "isntree",
+     "name": "이즈엔트리",
+     "url": "https://www.qoo10.jp/shop/isntree",
+     "active": true
     }
    ]
   },
