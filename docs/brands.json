@@ -170,6 +170,12 @@
      "name": "리쥬란",
      "url": "https://www.qoo10.jp/shop/luluhana",
      "active": true
+    },
+    {
+     "id": "tfit",
+     "name": "티핏",
+     "url": "https://www.qoo10.jp/shop/tfit",
+     "active": true
     }
    ]
   },
