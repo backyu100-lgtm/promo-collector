@@ -152,6 +152,12 @@
      "name": "연작",
      "url": "https://www.qoo10.jp/shop/yunjac",
      "active": true
+    },
+    {
+     "id": "banilaco",
+     "name": "바닐라코",
+     "url": "https://www.qoo10.jp/shop/banilaco",
+     "active": true
     }
    ]
   },
