@@ -32,6 +32,12 @@
      "name": "메디큐브",
      "url": "https://www.qoo10.jp/shop/medicube",
      "active": true
+    },
+    {
+     "id": "about___tone_jp",
+     "name": "어바웃톤",
+     "url": "https://www.qoo10.jp/shop/about___tone_jp",
+     "active": true
     }
    ]
   },
