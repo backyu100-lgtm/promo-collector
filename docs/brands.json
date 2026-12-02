@@ -50,6 +50,12 @@
      "name": "cen24",
      "url": "https://www.qoo10.jp/shop/cen24_official",
      "active": true
+    },
+    {
+     "id": "unove",
+     "name": "어노브",
+     "url": "https://www.qoo10.jp/shop/unove",
+     "active": true
     }
    ]
   },
