@@ -15,6 +15,9 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import yaml
@@ -240,7 +243,7 @@ def unchanged(prev: dict, rec: dict, imgs: list[Image.Image], drive, cc: dict) -
 def capture(page, url, cc):
     page.goto(url, wait_until="domcontentloaded", timeout=60000)
     try:
-        page.wait_for_load_state("networkidle", timeout=15000)
+        page.wait_for_load_state("networkidle", timeout=6000)
     except Exception:
         pass
     page.keyboard.press("Escape")
@@ -254,7 +257,7 @@ def capture(page, url, cc):
         if y > page.evaluate("document.documentElement.scrollHeight"):
             break
     try:
-        page.wait_for_load_state("networkidle", timeout=10000)
+        page.wait_for_load_state("networkidle", timeout=5000)
     except Exception:
         pass
     page.evaluate("window.scrollTo(0, 0)")
@@ -328,84 +331,140 @@ def main():
     today, stamp = now.strftime("%Y-%m-%d"), now.strftime("%Y%m%d-%H%M%S")
     only = set(args.only.split(",")) if args.only else None
     tmp = Path(tempfile.mkdtemp())
-    results, failed = [], []
 
+    jobs = []
+    for plat, pc in cfg["platforms"].items():
+        if args.platform and plat != args.platform:
+            continue
+        for b in pc["brands"]:
+            if only and b["id"] not in only:
+                continue
+            if not only and b.get("active") is False:
+                continue
+            jobs.append({"plat": plat, "label": pc["label"], "brand": b, "cid": f"{plat}-{b['id']}-{stamp}"})
+    if not jobs:
+        print("수집할 브랜드가 없어요")
+        sys.exit(1)
+
+    # 1단계: 브라우저 여러 개로 동시에 캡처
+    n = max(1, min(int(os.environ.get("WORKERS", cc.get("workers", 4))), len(jobs)))
+    t0 = time.time()
+    print(f"브랜드 {len(jobs)}개 · 브라우저 {n}개로 동시 캡처")
+    chunks = [jobs[i::n] for i in range(n)]
+    caps = {}
+    with ProcessPoolExecutor(n) as ex:
+        for part in ex.map(capture_worker, chunks, [cc] * n, [str(tmp)] * n):
+            for r in part:
+                caps[r["cid"]] = r
+    print(f"캡처 끝 ({time.time() - t0:.0f}초)")
+
+    # 2단계: 중복 판정 + 드라이브 업로드도 동시에
+    if drive:
+        for j in jobs:
+            drive.folder(j["label"], drive.root)   # 플랫폼 폴더를 미리 만들어 둬서 동시 생성으로 겹치지 않게
+    local = threading.local()
+
+    def get_drive():
+        if not use_drive:
+            return None
+        if not hasattr(local, "d"):
+            local.d = drv.Drive()
+        return local.d
+
+    def finish(job):
+        r = caps.get(job["cid"])
+        b = job["brand"]
+        if not r or r.get("error"):
+            return None, f"실패: {r.get('error') if r else '캡처 결과 없음'}"
+        imgs = [Image.open(fp).convert("RGB") for fp in r["files"]]
+        plat, info = job["plat"], r["info"]
+        prev = next((c for c in reversed(data["captures"])
+                     if c["platform"] == plat and c["brand"] == b["id"] and c.get("hashes")), None)
+        promo = detect_promo(info, cfg.get("promos", {}).get(plat))
+        rec = {"id": job["cid"], "platform": plat, "brand": b["id"], "date": today,
+               "time": now.strftime("%H:%M"), "url": b["url"], "title": info["title"],
+               "promo": promo, "width": cc["width"], "height": info["height"],
+               "links": info["links"], "hashes": r["hashes"]}
+        d = get_drive()
+        same, why = unchanged(prev, rec, imgs, d, cc) if prev else (False, "첫 수집")
+        if same:
+            rec["same_as"] = prev.get("same_as") or prev["id"]
+            rec["tiles"], rec["thumb"] = prev["tiles"], prev["thumb"]
+            return rec, f"변화 없음 ({prev['date']}와 같음)"
+        (DOCS / "thumbs").mkdir(parents=True, exist_ok=True)
+        shutil.copy(r["thumb"], DOCS / "thumbs" / f"{job['cid']}.webp")
+        rec["thumb"] = f"thumbs/{job['cid']}.webp"
+        tiles = []
+        for fp, h in zip(r["files"], r["heights"]):
+            name = Path(fp).name
+            if d:
+                tiles.append({"drive": d.upload(fp, name, job["label"], b["name"], today[:7]), "h": h})
+            else:
+                dst = DOCS / "tiles" / job["cid"]
+                dst.mkdir(parents=True, exist_ok=True)
+                shutil.copy(fp, dst / name)
+                tiles.append({"src": f"tiles/{job['cid']}/{name}", "h": h})
+        rec["tiles"] = tiles
+        return rec, f"{len(tiles)}조각 저장 ({why}) · 높이 {info['height']}px · 행사: {promo}"
+
+    def safe_finish(job):
+        try:
+            return finish(job)
+        except Exception as e:
+            return None, f"실패(저장 단계): {e}"
+
+    with ThreadPoolExecutor(6) as ex:
+        outs = list(ex.map(safe_finish, jobs))
+
+    results, failed = [], []
+    for job, (rec, line) in zip(jobs, outs):
+        print(f"▶ {job['label']} / {job['brand']['name']} … {line}")
+        if rec:
+            data["captures"].append(rec)
+            results.append(rec)
+        else:
+            failed.append(job["brand"]["name"])
+
+    save_data(data, cfg, pw)
+    shutil.rmtree(tmp, ignore_errors=True)
+    print(f"\n완료: {len(results)}개 수집, 실패 {len(failed)}개 {failed if failed else ''} · 전체 {time.time() - t0:.0f}초")
+    if not results:
+        sys.exit(1)
+
+
+def capture_worker(jobs: list[dict], cc: dict, tmpdir: str) -> list[dict]:
+    """따로 뜬 프로세스에서 브라우저 하나로 맡은 브랜드들을 차례로 캡처해 파일로 저장."""
+    out = []
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--disable-blink-features=AutomationControlled"])
         ctx = browser.new_context(
             viewport={"width": cc["width"], "height": 900}, locale="ja-JP", timezone_id="Asia/Tokyo",
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-        for plat, pc in cfg["platforms"].items():
-            if args.platform and plat != args.platform:
-                continue
-            for b in pc["brands"]:
-                if only and b["id"] not in only:
-                    continue
-                if not only and b.get("active") is False:
-                    continue
-                cid = f"{plat}-{b['id']}-{stamp}"
-                print(f"▶ {pc['label']} / {b['name']} … ", end="", flush=True)
-                page = ctx.new_page()
-                try:
-                    info, imgs = capture(page, b["url"], cc)
-                except Exception as e:
-                    print(f"실패: {e}")
-                    failed.append(b["name"])
-                    page.close()
-                    continue
-                page.close()
+        for job in jobs:
+            cid = job["cid"]
+            page = ctx.new_page()
+            try:
+                info, imgs = capture(page, job["brand"]["url"], cc)
                 if not imgs:
-                    print("캡처된 화면 없음")
-                    failed.append(b["name"])
-                    continue
-
-                hashes = [dhash(im) for im in imgs]
-                prev = next((c for c in reversed(data["captures"])
-                             if c["platform"] == plat and c["brand"] == b["id"] and c.get("hashes")), None)
-                promo = detect_promo(info, cfg.get("promos", {}).get(plat))
-                rec = {"id": cid, "platform": plat, "brand": b["id"], "date": today,
-                       "time": now.strftime("%H:%M"), "url": b["url"], "title": info["title"],
-                       "promo": promo, "width": cc["width"], "height": info["height"],
-                       "links": info["links"], "hashes": hashes}
-
-                # 썸네일(뷰어 목록용, 저장소에 보관)
+                    raise RuntimeError("캡처된 화면 없음")
+                files = []
+                for i, im in enumerate(imgs):
+                    fp = Path(tmpdir) / f"{cid}_{i:02d}.webp"
+                    im.save(fp, "WEBP", quality=cc["webp_quality"])
+                    files.append(str(fp))
                 thumb = imgs[0].crop((0, 0, cc["width"], min(imgs[0].height, 900)))
                 thumb.thumbnail((360, 360))
-                (DOCS / "thumbs").mkdir(parents=True, exist_ok=True)
-
-                same, why = unchanged(prev, rec, imgs, drive, cc) if prev else (False, "첫 수집")
-                if same:
-                    rec["same_as"] = prev.get("same_as") or prev["id"]
-                    rec["tiles"] = prev["tiles"]
-                    rec["thumb"] = prev["thumb"]
-                    print(f"변화 없음 ({prev['date']}와 같음)")
-                else:
-                    thumb.save(DOCS / "thumbs" / f"{cid}.webp", "WEBP", quality=70)
-                    rec["thumb"] = f"thumbs/{cid}.webp"
-                    tiles = []
-                    for i, im in enumerate(imgs):
-                        fp = tmp / f"{cid}_{i:02d}.webp"
-                        im.save(fp, "WEBP", quality=cc["webp_quality"])
-                        if drive:
-                            fid = drive.upload(str(fp), fp.name, pc["label"], b["name"], today[:7])
-                            tiles.append({"drive": fid, "h": im.height})
-                        else:
-                            dst = DOCS / "tiles" / cid
-                            dst.mkdir(parents=True, exist_ok=True)
-                            shutil.copy(fp, dst / fp.name)
-                            tiles.append({"src": f"tiles/{cid}/{fp.name}", "h": im.height})
-                    rec["tiles"] = tiles
-                    print(f"{len(tiles)}조각 저장 ({why}) · 높이 {info['height']}px · 행사: {promo}")
-                data["captures"].append(rec)
-                results.append(rec)
+                tp = Path(tmpdir) / f"{cid}_thumb.webp"
+                thumb.save(tp, "WEBP", quality=70)
+                out.append({"cid": cid, "info": info, "files": files, "heights": [im.height for im in imgs],
+                            "hashes": [dhash(im) for im in imgs], "thumb": str(tp)})
+            except Exception as e:
+                out.append({"cid": cid, "error": (str(e).splitlines() or ["알 수 없는 오류"])[0][:200]})
+            finally:
+                page.close()
         browser.close()
-
-    save_data(data, cfg, pw)
-    shutil.rmtree(tmp, ignore_errors=True)
-    print(f"\n완료: {len(results)}개 수집, 실패 {len(failed)}개 {failed if failed else ''}")
-    if not results:
-        sys.exit(1)
+    return out
 
 
 if __name__ == "__main__":
