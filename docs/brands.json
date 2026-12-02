@@ -104,6 +104,12 @@
      "name": "롬앤",
      "url": "https://www.qoo10.jp/shop/ROMAND",
      "active": true
+    },
+    {
+     "id": "blancnature",
+     "name": "블랑네이처",
+     "url": "https://www.qoo10.jp/shop/blancnature",
+     "active": true
     }
    ]
   },
