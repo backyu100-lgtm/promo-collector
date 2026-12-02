@@ -61,6 +61,12 @@
      "name": "마녀공장",
      "url": "https://www.rakuten.co.jp/manyo-official/",
      "active": true
+    },
+    {
+     "id": "skin1004-official",
+     "name": "스킨1004",
+     "url": "https://www.rakuten.co.jp/skin1004-official/",
+     "active": true
     }
    ]
   }
