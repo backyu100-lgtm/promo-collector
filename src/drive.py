@@ -56,6 +56,9 @@ class Drive:
         self._cache[key] = fid
         return fid
 
+    def download(self, file_id: str) -> bytes:
+        return self.svc.files().get_media(fileId=file_id).execute()
+
     def upload(self, path: str, name: str, *folders: str) -> str:
         parent = self.root
         for f in folders:

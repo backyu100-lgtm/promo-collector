@@ -154,11 +154,84 @@ def dhash(img: Image.Image) -> int:
     return bits
 
 
-def similar(h1: list[int], h2: list[int], ratio: float) -> bool:
-    if not h1 or not h2 or abs(len(h1) - len(h2)) > 1:
-        return False
-    same = sum(1 for a, b in zip(h1, h2) if bin(a ^ b).count("1") <= 12)
-    return same / max(len(h1), len(h2)) >= ratio
+def bits(a: int, b: int) -> int:
+    return bin(a ^ b).count("1")
+
+
+def stack_top(imgs: list[Image.Image], top_px: int, width: int = 320) -> Image.Image | None:
+    """상단 top_px 영역만 이어 붙여 작게 줄인 그림 (배너 구역 비교용)."""
+    total = sum(im.height for im in imgs)
+    if total < top_px:
+        return None
+    canvas = Image.new("RGB", (imgs[0].width, top_px), "white")
+    y = 0
+    for im in imgs:
+        if y >= top_px:
+            break
+        canvas.paste(im, (0, y))
+        y += im.height
+    return canvas.resize((width, round(top_px * width / canvas.width)))
+
+
+def webp_roundtrip(im: Image.Image, q: int) -> Image.Image:
+    """비교 전 같은 압축을 거쳐서 압축 잡음 때문에 '바뀜'으로 나오지 않게."""
+    buf = io.BytesIO()
+    im.save(buf, "WEBP", quality=q)
+    return Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
+
+
+def top_changed(prev_top: Image.Image | None, cur_top: Image.Image | None, cc: dict) -> bool:
+    """상단을 띠(원래 크기 약 500px)로 나눠, 한 띠라도 눈에 띄게 달라지면 바뀐 것으로 본다."""
+    if prev_top is None or cur_top is None or prev_top.size != cur_top.size:
+        return True
+    w, h = cur_top.size
+    band = max(1, round(500 * w / 1280))
+    pa, ca = prev_top.tobytes(), cur_top.tobytes()
+    limit = cc.get("top_sensitivity", 0.001)
+    for y0 in range(0, h, band):
+        y1 = min(h, y0 + band)
+        diff = 0
+        for i in range(y0 * w * 3, y1 * w * 3, 3):
+            if abs(pa[i] - ca[i]) + abs(pa[i + 1] - ca[i + 1]) + abs(pa[i + 2] - ca[i + 2]) > 60:
+                diff += 1
+        if diff / ((y1 - y0) * w) > limit:
+            return True
+    return False
+
+
+def load_tiles(rec: dict, drive) -> list[Image.Image]:
+    out = []
+    for t in rec.get("tiles", []):
+        try:
+            if t.get("drive") and drive:
+                out.append(Image.open(io.BytesIO(drive.download(t["drive"]))).convert("RGB"))
+            elif t.get("src"):
+                out.append(Image.open(DOCS / t["src"]).convert("RGB"))
+            else:
+                break
+        except Exception:
+            break
+        if sum(im.height for im in out) >= 6000:
+            break
+    return out
+
+
+def unchanged(prev: dict, rec: dict, imgs: list[Image.Image], drive, cc: dict) -> tuple[bool, str]:
+    """전 수집과 같은 화면인지. 놓치는 것보다 한 번 더 저장하는 쪽을 택한다."""
+    if prev.get("promo") != rec["promo"]:
+        return False, "행사 분류 바뀜"
+    h1, h2 = prev["hashes"], rec["hashes"]
+    if abs(len(h1) - len(h2)) > 1:
+        return False, "페이지 길이 바뀜"
+    top_px, q = cc.get("top_px", 4000), cc["webp_quality"]
+    cur_top = stack_top([webp_roundtrip(im, q) for im in imgs], top_px)
+    prev_top = stack_top(load_tiles(prev, drive), top_px)
+    if top_changed(prev_top, cur_top, cc):
+        return False, "상단 배너 바뀜"
+    same = sum(1 for a, b in zip(h1, h2) if bits(a, b) <= 12)
+    if same / max(len(h1), len(h2)) < cc["unchanged_ratio"]:
+        return False, "본문 바뀜"
+    return True, ""
 
 
 def capture(page, url, cc):
@@ -259,7 +332,8 @@ def main():
                 thumb.thumbnail((360, 360))
                 (DOCS / "thumbs").mkdir(parents=True, exist_ok=True)
 
-                if prev and similar(prev["hashes"], hashes, cc["unchanged_ratio"]):
+                same, why = unchanged(prev, rec, imgs, drive, cc) if prev else (False, "첫 수집")
+                if same:
                     rec["same_as"] = prev.get("same_as") or prev["id"]
                     rec["tiles"] = prev["tiles"]
                     rec["thumb"] = prev["thumb"]
@@ -280,7 +354,7 @@ def main():
                             shutil.copy(fp, dst / fp.name)
                             tiles.append({"src": f"tiles/{cid}/{fp.name}", "h": im.height})
                     rec["tiles"] = tiles
-                    print(f"{len(tiles)}조각 저장 · 높이 {info['height']}px · 행사: {promo}")
+                    print(f"{len(tiles)}조각 저장 ({why}) · 높이 {info['height']}px · 행사: {promo}")
                 data["captures"].append(rec)
                 results.append(rec)
         browser.close()
