@@ -44,6 +44,12 @@
      "name": "코스노리",
      "url": "https://www.qoo10.jp/shop/COSNORI_OFFICIAL",
      "active": true
+    },
+    {
+     "id": "cen24_official",
+     "name": "cen24",
+     "url": "https://www.qoo10.jp/shop/cen24_official",
+     "active": true
     }
    ]
   },
