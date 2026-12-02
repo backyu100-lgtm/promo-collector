@@ -70,6 +70,9 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .brow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .brow .u{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .brow.stop .nm{color:var(--sub);text-decoration:line-through}
+.star{border:none;background:none;cursor:pointer;font-size:17px;color:#c9c5bb;padding:0 2px;line-height:1}
+.star.on{color:#f0a500}
+.card-star{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.92);border-radius:50%;width:30px;height:30px;font-size:18px;z-index:2}
 .addrow{display:flex;align-items:center;gap:6px;margin-top:8px}
 #modal .addrow input{margin:0;padding:7px 8px;font-size:13px;border:1px solid var(--line);border-radius:7px}
 #modal .addrow .in-n{width:140px;flex:none}
@@ -177,10 +180,10 @@ const plabel = k => (PLAT[k] || {}).label || k;
 function caps(plat) { return D.captures.filter(c => plat === "all" || c.platform === plat); }
 function href(...parts) { return "#/" + parts.map(enc).join("/"); }
 function thumb(c) { return c.thumb ? `style="background-image:url('${esc(c.thumb)}')"` : ""; }
-function card(c, link, title, sub, nodim) {
+function card(c, link, title, sub, nodim, extra) {
   const same = c.same_as ? `<span class="tag g">변화 없음</span>` : "";
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
-  return `<a class="card ${c.same_as && !nodim ? "dim" : ""} ${SEL.ids.has(c.id) ? "picked" : ""}" data-id="${esc(c.id)}" href="${link}"><span class="ck">✓</span><div class="th" ${thumb(c)}></div>
+  return `<a class="card ${c.same_as && !nodim ? "dim" : ""} ${SEL.ids.has(c.id) ? "picked" : ""}" data-id="${esc(c.id)}" href="${link}"><span class="ck">✓</span>${extra || ""}<div class="th" ${thumb(c)}></div>
     <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div><div>${promo}${same}</div></div></a>`;
 }
 
@@ -235,15 +238,28 @@ const norm = t => String(t || "").replace(/\s+/g, "").toLowerCase();
 function bkey(c) { return norm(bname(c)); }
 
 /* ── 브랜드별 ── */
+function isFav(c) { return !!(BRAND[c.platform + "/" + c.brand] || {}).fav; }
+function favOf(key, plat) {   // 화면에 보이는 플랫폼 기준
+  return Object.entries(BRAND).some(([k, b]) => b.fav && norm(b.name) === key && (plat === "all" || k.startsWith(plat + "/")));
+}
+function starBtn(key, on) {
+  return `<button class="star card-star ${on ? "on" : ""}" title="즐겨찾기" onclick="favGroup(event,'${esc(key)}')">${on ? "★" : "☆"}</button>`;
+}
 function brandIndex(r, list) {
   const g = group(list, bkey);
-  const items = Object.values(g);
-  if (!items.length) return `<div class="empty">아직 수집된 캡처가 없어요</div>`;
-  return `<h2>브랜드</h2><div class="grid">` + items.map(cs => {
-    const c = cs[0];
+  const keys = Object.keys(g);
+  if (!keys.length) return `<div class="empty">아직 수집된 캡처가 없어요</div>`;
+  const cardOf = key => {
+    const cs = g[key], c = cs[0];
     const plats = [...new Set(cs.map(x => x.platform))].map(plabel).join("·");
-    return card(c, href(r.plat, "brand", bname(c)), bname(c), `${r.plat === "all" ? plats + " · " : ""}최근 ${fmtDate(c.date)} · ${cs.length}회 수집`, true);
-  }).join("") + `</div>`;
+    return card(c, href(r.plat, "brand", bname(c)), bname(c), `${r.plat === "all" ? plats + " · " : ""}최근 ${fmtDate(c.date)} · ${cs.length}회 수집`, true, starBtn(key, favOf(key, r.plat)));
+  };
+  const fav = keys.filter(k => favOf(k, r.plat)), rest = keys.filter(k => !favOf(k, r.plat));
+  const scope = r.plat === "all" ? "" : ` <span style="font-weight:400;font-size:13px;color:var(--sub)">· ${esc(plabel(r.plat))}</span>`;
+  return (fav.length ? `<h2>★ 즐겨찾기${scope}</h2><div class="grid" style="margin-bottom:26px">${fav.map(cardOf).join("")}</div>` : "") +
+    `<h2>${fav.length ? "나머지 브랜드" : "브랜드"}</h2>` +
+    (fav.length ? "" : `<p style="color:var(--sub);font-size:13px;margin:-8px 0 12px">카드의 ☆를 누르면 즐겨찾기가 맨 위로 올라와요. 큐텐·라쿠텐 탭에서 누르면 그 플랫폼만 따로 즐겨찾기돼요.</p>`) +
+    `<div class="grid">${rest.map(cardOf).join("")}</div>`;
 }
 function brandPage(r, list) {
   const mine = list.filter(c => bkey(c) === norm(r.key) || c.brand === r.key);
@@ -299,7 +315,7 @@ function datePage(r, list) {
   const byPlat = group(mine, c => c.platform);
   return `<h2>${fmtDate(r.key)}</h2>` + Object.entries(byPlat).map(([p, cs]) =>
     `<h3>${esc(plabel(p))}</h3><div class="grid">` +
-    cs.map(c => card(c, href(r.plat, "date", r.key, c.id), bname(c), c.time)).join("") + `</div>`).join("");
+    [...cs].sort((a, b) => isFav(b) - isFav(a)).map(c => card(c, href(r.plat, "date", r.key, c.id), (isFav(c) ? "★ " : "") + bname(c), c.time)).join("") + `</div>`).join("");
 }
 
 /* ── 캡처 보기 ── */
@@ -544,28 +560,44 @@ function drawBrands(msg) {
     <div style="display:flex;align-items:center;gap:10px;margin:8px 0 4px;flex-wrap:wrap">
       <div class="seg" id="btabs"></div>
       <input id="bq" placeholder="브랜드 검색" value="${esc(BQ)}" oninput="BQ=this.value;drawList()" style="margin:0;max-width:200px;padding:6px 9px;font-size:13px">
+      <label style="font-size:13px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" ${ONLY_ONE ? "checked" : ""} onchange="ONLY_ONE=this.checked;drawList()" style="width:auto;margin:0">한쪽 플랫폼에만 있는 브랜드만</label>
     </div>
     <div id="blist"></div>
     <p>수집 중지한 브랜드는 다음 수집부터 빠지고, 이미 모은 캡처는 그대로 남아요.</p>
   </div>`;
   drawList();
 }
+let ONLY_ONE = false;
 function drawList() {
   const P = BR.data.platforms;
   if (!P[BTAB]) BTAB = Object.keys(P)[0];
   $("#btabs").innerHTML = Object.entries(P).map(([k, v]) =>
-    `<a class="${BTAB === k ? "on" : ""}" href="javascript:void 0" onclick="BTAB='${k}';drawList()">${esc(v.label)} ${v.brands.filter(b => b.active !== false).length}</a>`).join("");
+    `<a class="${BTAB === k ? "on" : ""}" href="javascript:void 0" onclick="BTAB='${k}';OPEN_ADD=null;drawList()">${esc(v.label)} ${v.brands.filter(b => b.active !== false).length}</a>`).join("");
   const q = BQ.trim().toLowerCase();
-  const items = P[BTAB].brands.map((b, i) => [b, i]).filter(([b]) => !q || (b.name + " " + b.url).toLowerCase().includes(q));
-  $("#blist").innerHTML = items.length ? items.map(([b, i]) => `<div class="brow ${b.active === false ? "stop" : ""}">
+  let items = P[BTAB].brands.map((b, i) => [b, i]).filter(([b]) => !q || (b.name + " " + b.url).toLowerCase().includes(q));
+  if (ONLY_ONE) items = items.filter(([b]) => missingPlats(b).length);
+  items.sort((x, y) => (!!y[0].fav - !!x[0].fav));
+  $("#blist").innerHTML = items.length ? items.map(([b, i]) => {
+    const miss = missingPlats(b);
+    const open = OPEN_ADD && OPEN_ADD.i === i && OPEN_ADD.tab === BTAB;
+    return `<div class="brow ${b.active === false ? "stop" : ""}">
+      <button class="star ${b.fav ? "on" : ""}" title="즐겨찾기" onclick="favEntry('${BTAB}',${i})">${b.fav ? "★" : "☆"}</button>
       <span class="nm" style="min-width:90px;font-weight:600">${esc(b.name)}</span>
       <button class="btn" style="padding:2px 7px" title="이름 고치기" onclick="renameBrand('${BTAB}',${i})">✏</button>
       <a class="u" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a>
+      ${miss.map(pk => `<button class="btn" style="white-space:nowrap" onclick="OPEN_ADD={i:${i},tab:'${BTAB}',pk:'${pk}'};drawList();$('#oaU').focus()">＋${esc(P[pk].label)} 주소</button>`).join("")}
       ${b.active === false
         ? `<button class="btn" onclick="setActive('${BTAB}',${i},true)">다시 수집</button>`
         : `<button class="btn" onclick="closeModal();runCollect('${esc(b.id)}','${esc(b.name)}')">지금 수집</button>
            <button class="btn danger" onclick="setActive('${BTAB}',${i},false)">수집 중지</button>`}
-    </div>`).join("") : `<div class="brow" style="color:var(--sub)">${q ? "검색 결과가 없어요" : "아직 없어요"}</div>`;
+    </div>` + (open ? `<div class="addrow" style="padding:0 0 10px 30px">
+      <b style="white-space:nowrap">${esc(b.name)} → ${esc(P[OPEN_ADD.pk].label)}</b>
+      <input class="in-u" id="oaU" placeholder="${esc(P[OPEN_ADD.pk].label)} 샵 주소 붙여넣기" onkeydown="if(event.key==='Enter')addOther(${i},'${OPEN_ADD.pk}')">
+      <label style="font-size:12px;white-space:nowrap"><input type="checkbox" id="oaC" checked style="width:auto;margin:0 3px 0 0">바로 수집</label>
+      <button class="btn on" onclick="addOther(${i},'${OPEN_ADD.pk}')">추가</button>
+      <button class="btn" onclick="OPEN_ADD=null;drawList()">취소</button>
+    </div><div class="err" id="oaErr" style="padding-left:30px"></div>` : "");
+  }).join("") : `<div class="brow" style="color:var(--sub)">${q || ONLY_ONE ? "해당하는 브랜드가 없어요" : "아직 없어요"}</div>`;
 }
 function makeId(url, name, list) {
   let id = "";
@@ -584,34 +616,83 @@ async function saveBrands(note) {
     body: JSON.stringify({message: "🏷 브랜드 관리: " + note, content: u8b64(body), sha: BR.sha, branch: "main"})});
   BR.sha = res.content.sha;
 }
-async function addBrand(pk, collectNow) {
-  const nI = $("#nbN-" + pk), uI = $("#nbU-" + pk), err = $("#nbErr-" + pk);
-  const name = nI.value.trim(), url = uI.value.trim();
+async function addCore(pk, name, url, collectNow, err) {
   err.textContent = "";
-  if (!name) { err.textContent = "이름을 입력하세요"; nI.focus(); return; }
-  if (!/^https?:\/\//.test(url)) { err.textContent = "샵 주소를 https:// 부터 전부 붙여넣으세요"; uI.focus(); return; }
+  if (!name) { err.textContent = "이름을 입력하세요"; return false; }
+  if (!/^https?:\/\//.test(url)) { err.textContent = "샵 주소를 https:// 부터 전부 붙여넣으세요"; return false; }
   const P = BR.data.platforms, list = P[pk].brands;
   const dup = list.find(b => b.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
-  if (dup) { err.textContent = `이미 있는 주소예요 (${dup.name})`; return; }
+  if (dup) { err.textContent = `이미 있는 주소예요 (${dup.name})`; return false; }
   const host = pk === "qoo10" ? "qoo10.jp" : pk === "rakuten" ? "rakuten.co.jp" : "";
-  if (host && !url.includes(host)) { err.textContent = `${P[pk].label} 주소가 아닌 것 같아요 (${host})`; uI.focus(); return; }
+  if (host && !url.includes(host)) { err.textContent = `${P[pk].label} 주소가 아닌 것 같아요 (${host})`; return false; }
   const b = {id: makeId(url, name, list), name, url, active: true};
   list.push(b);
-  try { await saveBrands(`${name} 추가`); } catch (e) { list.pop(); return; }
+  try { await saveBrands(`${name} ${P[pk].label} 추가`); } catch (e) { list.pop(); return false; }
+  syncLocal();
   if (collectNow) runCollect(b.id, name);
+  $("#bmsg").textContent = `${P[pk].label}에 ${name}을(를) 추가했어요.` + (collectNow ? " 지금 수집 중이에요." : " 다음 수집부터 들어가요.");
+  return true;
+}
+async function addBrand(pk, collectNow) {
+  const nI = $("#nbN-" + pk), uI = $("#nbU-" + pk);
+  if (!(await addCore(pk, nI.value.trim(), uI.value.trim(), collectNow, $("#nbErr-" + pk)))) return;
   nI.value = ""; uI.value = ""; nI.focus();
   BTAB = pk; BQ = ""; $("#bq").value = "";
-  $("#bmsg").textContent = `${P[pk].label}에 ${name}을(를) 추가했어요.` + (collectNow ? " 지금 수집 중이에요." : " 다음 수집부터 들어가요.");
   drawList();
 }
+// 한쪽 플랫폼에만 있는 브랜드에 다른 플랫폼 주소 붙이기 (이름은 그대로 → 브랜드별 화면에서 자동으로 묶임)
+let OPEN_ADD = null;
+function missingPlats(b) {
+  const P = BR.data.platforms;
+  return Object.keys(P).filter(k => !P[k].brands.some(x => norm(x.name) === norm(b.name)));
+}
+async function addOther(i, pk) {
+  const b = BR.data.platforms[BTAB].brands[i];
+  const ok = await addCore(pk, b.name, $("#oaU").value.trim(), $("#oaC").checked, $("#oaErr"));
+  if (ok) { OPEN_ADD = null; drawList(); }
+}
+async function ensureBR() {
+  if (BR) return true;
+  try {
+    const f = await gh("contents/docs/brands.json?ref=main");
+    BR = {sha: f.sha, data: JSON.parse(new TextDecoder().decode(b64(f.content.replace(/\n/g, ""))))};
+    return true;
+  } catch (e) { return false; }
+}
+function syncLocal() {   // 고친 brands.json 을 화면에도 바로 반영
+  LIVE = BR.data;
+  for (const [k, p] of Object.entries(BR.data.platforms)) for (const b of p.brands) BRAND[k + "/" + b.id] = b;
+}
+async function favEntry(pk, i) {
+  const b = BR.data.platforms[pk].brands[i];
+  b.fav = !b.fav;
+  try { await saveBrands(`${b.name} ${b.fav ? "즐겨찾기" : "즐겨찾기 해제"}`); } catch (e) { b.fav = !b.fav; return; }
+  syncLocal(); drawList(); render();
+}
+// 목록 카드의 ☆: 큐텐/라쿠텐 탭에선 그 플랫폼만, 전체 탭에선 그 브랜드의 모든 플랫폼을 함께
+async function favGroup(ev, key) {
+  ev.preventDefault(); ev.stopPropagation();
+  if (!(await ensureBR())) return;
+  const plat = parse().plat;
+  const ents = [];
+  for (const [k, p] of Object.entries(BR.data.platforms))
+    if (plat === "all" || plat === k) for (const b of p.brands) if (norm(b.name) === key) ents.push(b);
+  if (!ents.length) { toast("브랜드 관리에 없는 브랜드예요"); return; }
+  const on = !ents.some(b => b.fav);
+  ents.forEach(b => b.fav = on);
+  try { await saveBrands(`${ents[0].name} ${on ? "즐겨찾기" : "즐겨찾기 해제"}`); } catch (e) { ents.forEach(b => b.fav = !on); return; }
+  syncLocal(); render();
+  toast(on ? `${ents[0].name}을(를) 즐겨찾기에 넣었어요` : "즐겨찾기에서 뺐어요");
+}
+
 async function renameBrand(pk, i) {
   const b = BR.data.platforms[pk].brands[i];
   const v = (prompt(`새 이름을 입력하세요.\n큐텐과 라쿠텐에서 이름을 똑같이 쓰면 브랜드별 화면에서 하나로 묶여요.`, b.name) || "").trim();
   if (!v || v === b.name) return;
   const old = b.name; b.name = v;
   try { await saveBrands(`${old} → ${v} 이름 변경`); } catch (e) { b.name = old; return; }
-  BRAND[pk + "/" + b.id] = b;
-  $("#bmsg").textContent = `${old} → ${v}로 바꿨어요. 1분쯤 뒤 새로고침하면 반영돼요.`;
+  syncLocal(); render();
+  $("#bmsg").textContent = `${old} → ${v}로 바꿨어요.`;
   drawList();
 }
 async function setActive(pk, i, on) {
@@ -619,6 +700,7 @@ async function setActive(pk, i, on) {
   if (!on && !confirm(`${b.name} 수집을 중지할까요?\n이미 모은 캡처는 그대로 남아요.`)) return;
   b.active = on;
   try { await saveBrands(`${b.name} ${on ? "다시 수집" : "수집 중지"}`); } catch (e) { b.active = !on; return; }
+  syncLocal();
   $("#bmsg").textContent = `${b.name} ${on ? "다시 수집해요" : "수집을 중지했어요"}.`;
   drawList();
 }
