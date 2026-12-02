@@ -92,6 +92,12 @@
      "name": "퍼펙트원포커스",
      "url": "https://www.qoo10.jp/shop/perfectonefocus",
      "active": true
+    },
+    {
+     "id": "dalba",
+     "name": "달바",
+     "url": "https://www.qoo10.jp/shop/dalba",
+     "active": true
     }
    ]
   },
