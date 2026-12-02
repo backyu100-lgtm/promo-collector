@@ -7,6 +7,7 @@
 <style>
 :root{--bg:#f6f6f4;--card:#fff;--line:#e4e2dc;--text:#222;--sub:#777;--acc:#d6336c;--acc-bg:#fdeef3;--sel:#efede8}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;font:14px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans",sans-serif;background:var(--bg);color:var(--text)}
 a{color:inherit;text-decoration:none}
 header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
@@ -56,6 +57,19 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 #lock{max-width:340px;margin:120px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
 #lock input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;margin:14px 0 8px}
 .err{color:#c92a2a;font-size:13px;min-height:18px}
+.card{position:relative}
+.selmode .card .ck{display:flex}
+.ck{display:none;position:absolute;top:8px;left:8px;width:24px;height:24px;border-radius:6px;background:#fff;border:2px solid #bbb;align-items:center;justify-content:center;font-size:15px;color:#fff}
+.card.picked{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.card.picked .ck{background:var(--acc);border-color:var(--acc)}
+.btn.danger{color:#c92a2a}
+.btn.danger:hover{border-color:#c92a2a}
+#selbar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 18px;display:flex;gap:10px;align-items:center;z-index:15}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50}
+#modal .box{background:var(--card);border-radius:12px;padding:20px 22px;max-width:520px;width:92%}
+#modal input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:14px;margin:10px 0}
+#modal p{font-size:13px;color:var(--sub);margin:6px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:60}
 </style>
 </head>
 <body>
@@ -72,11 +86,17 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
     <div class="seg" id="plats"></div>
     <div class="seg" id="tabs"></div>
     <span class="upd" id="upd"></span>
+    <button class="btn" id="selBtn" onclick="toggleSel()">선택 삭제</button>
+    <button class="btn" onclick="openSettings()" aria-label="설정">⚙ 설정</button>
   </div>
   <div class="crumb" id="crumb"></div>
 </header>
 <main id="main"></main>
+<div id="selbar" hidden><b id="selCount">0개 선택</b><span style="color:var(--sub);font-size:13px">잘못 수집된 캡처를 눌러서 고르세요</span>
+  <span style="flex:1"></span><button class="btn" onclick="toggleSel()">취소</button><button class="btn danger" onclick="deleteSelected()">선택한 캡처 삭제</button></div>
 </div>
+<div id="modal" hidden></div>
+<div id="toast" hidden></div>
 
 <script>
 let D = null, BRAND = {}, PLAT = {};
@@ -126,6 +146,7 @@ async function unlock() {
 function start(data) {
   D = data;
   D.captures.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  applyPending();
   for (const [k, p] of Object.entries(D.platforms || {})) {
     PLAT[k] = p;
     for (const b of p.brands) BRAND[k + "/" + b.id] = b;
@@ -144,7 +165,7 @@ function thumb(c) { return c.thumb ? `style="background-image:url('${esc(c.thumb
 function card(c, link, title, sub, nodim) {
   const same = c.same_as ? `<span class="tag g">변화 없음</span>` : "";
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
-  return `<a class="card ${c.same_as && !nodim ? "dim" : ""}" href="${link}"><div class="th" ${thumb(c)}></div>
+  return `<a class="card ${c.same_as && !nodim ? "dim" : ""} ${SEL.ids.has(c.id) ? "picked" : ""}" data-id="${esc(c.id)}" href="${link}"><span class="ck">✓</span><div class="th" ${thumb(c)}></div>
     <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div><div>${promo}${same}</div></div></a>`;
 }
 
@@ -182,6 +203,9 @@ function render() {
   }
   $("#crumb").innerHTML = cr.join(`<span class="sep">›</span>`);
   $("#main").innerHTML = html;
+  $("#main").classList.toggle("selmode", SEL.on);
+  $("#selBtn").hidden = !!r.id;
+  if (r.id && SEL.on) toggleSel();
   if (r.id) afterView();
   window.scrollTo(0, 0);
 }
@@ -290,6 +314,7 @@ function viewCapture(c, r) {
       <button class="btn ${VIEW.links ? "on" : ""}" id="tglLinks">링크 표시</button>
       <select id="cmpSel"><option value="">다른 날짜와 비교…</option>${opts}</select>
       <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">원본 페이지 ↗</a>
+      <button class="btn danger" onclick="requestDelete(['${esc(c.id)}'])">삭제</button>
     </div>
     <div class="cols">
       <div class="col">${cmp ? `<div class="cap">${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
@@ -304,6 +329,104 @@ function afterView() {
   };
   $("#cmpSel").onchange = e => { VIEW.cmp = e.target.value; const y = scrollY; render(); scrollTo(0, y); };
 }
+
+/* ── 삭제 (GitHub에 삭제 작업 요청 → 드라이브 조각은 휴지통으로) ── */
+const REPO = location.hostname.endsWith("github.io")
+  ? location.hostname.split(".")[0] + "/" + location.pathname.split("/")[1]
+  : "backyu100-lgtm/promo-collector";
+const ls = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+            set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+            del: k => { try { localStorage.removeItem(k); } catch (e) {} }};
+let SEL = {on: false, ids: new Set()};
+
+function pending() { try { return JSON.parse(ls.get("pcDel") || "{}"); } catch (e) { return {}; } }
+function withDependents(ids) {
+  const out = new Set(ids);
+  for (const c of D.captures) if (c.same_as && out.has(c.same_as)) out.add(c.id);
+  return out;
+}
+function applyPending() {
+  const p = pending(), now = Date.now(), keep = {};
+  const exists = new Set(D.captures.map(c => c.id));
+  for (const [id, t] of Object.entries(p)) if (exists.has(id) && now - t < 6 * 3600e3) keep[id] = t;
+  ls.set("pcDel", JSON.stringify(keep));
+  const hide = withDependents(Object.keys(keep));
+  D.captures = D.captures.filter(c => !hide.has(c.id));
+}
+function toast(msg, ms = 4000) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.hidden = true, ms);
+}
+function toggleSel() {
+  SEL.on = !SEL.on; SEL.ids.clear();
+  $("#selbar").hidden = !SEL.on;
+  $("#selBtn").classList.toggle("on", SEL.on);
+  $("#main").classList.toggle("selmode", SEL.on);
+  document.querySelectorAll(".card.picked").forEach(x => x.classList.remove("picked"));
+  $("#selCount").textContent = "0개 선택";
+}
+document.addEventListener("click", e => {
+  if (!SEL.on) return;
+  const el = e.target.closest(".card[data-id]");
+  if (!el) return;
+  e.preventDefault();
+  const id = el.dataset.id;
+  SEL.ids.has(id) ? SEL.ids.delete(id) : SEL.ids.add(id);
+  document.querySelectorAll(`.card[data-id="${CSS.escape(id)}"]`).forEach(x => x.classList.toggle("picked", SEL.ids.has(id)));
+  $("#selCount").textContent = SEL.ids.size + "개 선택";
+});
+function deleteSelected() {
+  if (!SEL.ids.size) { toast("삭제할 캡처를 먼저 고르세요"); return; }
+  requestDelete([...SEL.ids]);
+}
+async function requestDelete(ids) {
+  const token = ls.get("pcGhToken");
+  if (!token) { openSettings("삭제하려면 GitHub 키를 먼저 등록하세요."); return; }
+  const all = withDependents(ids);
+  const extra = all.size - ids.length;
+  const names = ids.map(id => { const c = D.captures.find(x => x.id === id); return c ? `${bname(c)} ${fmtDate(c.date)} ${c.time}` : id; });
+  if (!confirm(`${names.join("\n")}\n\n이 캡처${ids.length > 1 ? " " + ids.length + "개" : ""}를 삭제할까요?` +
+      (extra ? `\n(같은 화면으로 기록된 ${extra}건도 함께 지워져요)` : "") +
+      "\n드라이브 사진은 휴지통으로 이동해서 30일 안에는 되살릴 수 있어요.")) return;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/collect.yml/dispatches`, {
+      method: "POST",
+      headers: {Authorization: "Bearer " + token, Accept: "application/vnd.github+json"},
+      body: JSON.stringify({ref: "main", inputs: {delete: ids.join(",")}}),
+    });
+    if (res.status === 401 || res.status === 403 || res.status === 404) {
+      openSettings("GitHub 키가 맞지 않거나 권한이 부족해요. 키를 다시 확인하세요."); return;
+    }
+    if (!res.ok) { toast("삭제 요청에 실패했어요 (" + res.status + "). 잠시 뒤 다시 해보세요."); return; }
+  } catch (e) { toast("인터넷 연결을 확인하고 다시 해보세요."); return; }
+  const p = pending(); for (const id of ids) p[id] = Date.now(); ls.set("pcDel", JSON.stringify(p));
+  D.captures = D.captures.filter(c => !all.has(c.id));
+  if (SEL.on) toggleSel();
+  const r = parse();
+  if (r.id && all.has(r.id)) location.hash = href(r.plat, r.tab, r.key); else render();
+  toast("삭제 요청했어요. 2~3분 뒤 완전히 지워져요.", 6000);
+}
+function openSettings(msg) {
+  const has = !!ls.get("pcGhToken");
+  $("#modal").innerHTML = `<div class="box">
+    <div style="font-weight:600;font-size:15px">⚙ 설정</div>
+    ${msg ? `<div class="err" style="margin-top:8px">${esc(msg)}</div>` : ""}
+    <p style="margin-top:12px"><b style="color:var(--text)">GitHub 키</b> — 삭제 버튼을 쓰려면 필요해요. 이 기기 브라우저에만 저장돼요.</p>
+    <p>광고 탐정 승규에 쓰던 키라면, <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" style="color:var(--acc)">GitHub 키 관리</a>에서 그 키를 눌러 <b>Repository access</b>에 <b>promo-collector</b>를 추가하면 그대로 쓸 수 있어요. 권한은 Contents·Actions 모두 Read and write.</p>
+    <input id="tokIn" type="password" placeholder="${has ? "등록됨 — 바꾸려면 새 키 입력" : "github_pat_..."}">
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      ${has ? `<button class="btn danger" onclick="ls.del('pcGhToken');closeModal();toast('키를 지웠어요')">키 지우기</button>` : ""}
+      <button class="btn" onclick="closeModal()">닫기</button>
+      <button class="btn on" onclick="saveTok()">저장</button>
+    </div></div>`;
+  $("#modal").hidden = false;
+}
+function saveTok() {
+  const v = $("#tokIn").value.trim();
+  if (!v) { $("#tokIn").focus(); return; }
+  ls.set("pcGhToken", v); closeModal(); toast("GitHub 키를 저장했어요");
+}
+function closeModal() { $("#modal").hidden = true; }
 
 function group(arr, f) { const g = {}; for (const x of arr) (g[f(x)] ||= []).push(x); return g; }
 boot();

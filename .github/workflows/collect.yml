@@ -9,6 +9,10 @@ on:
         description: "특정 브랜드만 (예: anua,celimax) — 비우면 전체"
         required: false
         default: ""
+      delete:
+        description: "삭제할 캡처 id (뷰어의 삭제 버튼이 자동으로 채움)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -33,28 +37,37 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
       - name: 설치
+        env:
+          IN_DELETE: ${{ inputs.delete }}
         run: |
           pip install -q -r requirements.txt
-          python -m playwright install --with-deps chromium
+          if [ -z "$IN_DELETE" ]; then python -m playwright install --with-deps chromium; fi
       - name: 수집
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          IN_DELETE: ${{ inputs.delete }}
+          IN_ONLY: ${{ inputs.only }}
         run: |
-          if [ -n "${{ inputs.only }}" ]; then
-            python collector.py --only "${{ inputs.only }}"
+          if [ -n "$IN_DELETE" ]; then
+            python collector.py --delete "$IN_DELETE"
+          elif [ -n "$IN_ONLY" ]; then
+            python collector.py --only "$IN_ONLY"
           else
             python collector.py
           fi
       - name: 기록 저장
         if: always()
+        env:
+          IN_DELETE: ${{ inputs.delete }}
         run: |
           git config user.name "promo-collector-bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A docs
-          git commit -m "📸 프로모션 수집 $(TZ=Asia/Seoul date '+%F %H:%M')" || exit 0
+          MSG="📸 프로모션 수집"; [ -n "$IN_DELETE" ] && MSG="🗑 캡처 삭제"
+          git commit -m "$MSG $(TZ=Asia/Seoul date '+%F %H:%M')" || exit 0
           for i in 1 2 3; do
             git pull --rebase -X theirs origin main && git push && exit 0
             sleep 5

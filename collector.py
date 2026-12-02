@@ -270,10 +270,42 @@ def capture(page, url, cc):
     return info, tiles
 
 
+def delete(ids: set[str], data: dict, drive) -> None:
+    """잘못 수집된 캡처 삭제. 원본을 지우면 그 원본과 '같은 화면'으로 기록된 것도 함께 지운다."""
+    caps = data["captures"]
+    targets = {c["id"] for c in caps if c["id"] in ids}
+    targets |= {c["id"] for c in caps if c.get("same_as") in targets}
+    missing = ids - {c["id"] for c in caps}
+    for c in caps:
+        if c["id"] not in targets:
+            continue
+        label = f"{c['platform']} / {c['brand']} / {c['date']} {c['time']}"
+        if c.get("same_as"):
+            print(f"🗑 {label} (변화 없음 기록만 삭제)")
+            continue
+        n = 0
+        for t in c.get("tiles", []):
+            try:
+                if t.get("drive") and drive:
+                    drive.trash(t["drive"]); n += 1
+                elif t.get("src"):
+                    (DOCS / t["src"]).unlink(missing_ok=True); n += 1
+            except Exception as e:
+                print(f"  ⚠ 조각 삭제 실패: {e}")
+        if c.get("thumb"):
+            (DOCS / c["thumb"]).unlink(missing_ok=True)
+        print(f"🗑 {label} (조각 {n}개 휴지통으로)")
+    data["captures"] = [c for c in caps if c["id"] not in targets]
+    if missing:
+        print(f"이미 없는 캡처: {', '.join(sorted(missing))}")
+    print(f"삭제 완료: {len(targets)}건")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", help="브랜드 id (쉼표로 여러 개)")
     ap.add_argument("--platform", help="qoo10 / rakuten")
+    ap.add_argument("--delete", help="삭제할 캡처 id (쉼표로 여러 개)")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -284,8 +316,13 @@ def main():
     drive = drv.Drive() if use_drive else None
     print(f"저장 위치: {'구글 드라이브' if use_drive else 'docs/tiles (로컬 테스트)'} / 암호화: {'켜짐' if pw else '꺼짐'}")
 
+    if args.delete:
+        delete({x.strip() for x in args.delete.split(",") if x.strip()}, data, drive)
+        save_data(data, cfg, pw)
+        return
+
     now = dt.datetime.now(KST)
-    today, stamp = now.strftime("%Y-%m-%d"), now.strftime("%Y%m%d-%H%M")
+    today, stamp = now.strftime("%Y-%m-%d"), now.strftime("%Y%m%d-%H%M%S")
     only = set(args.only.split(",")) if args.only else None
     tmp = Path(tempfile.mkdtemp())
     results, failed = [], []

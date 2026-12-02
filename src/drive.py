@@ -59,6 +59,9 @@ class Drive:
     def download(self, file_id: str) -> bytes:
         return self.svc.files().get_media(fileId=file_id).execute()
 
+    def trash(self, file_id: str):
+        self.svc.files().update(fileId=file_id, body={"trashed": True}).execute()
+
     def upload(self, path: str, name: str, *folders: str) -> str:
         parent = self.root
         for f in folders:
