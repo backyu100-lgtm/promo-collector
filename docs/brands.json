@@ -110,6 +110,12 @@
      "name": "블랑네이처",
      "url": "https://www.qoo10.jp/shop/blancnature",
      "active": true
+    },
+    {
+     "id": "aestura-jp",
+     "name": "애스트라",
+     "url": "https://www.qoo10.jp/shop/aestura-jp",
+     "active": true
     }
    ]
   },
