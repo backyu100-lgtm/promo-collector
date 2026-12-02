@@ -79,6 +79,12 @@
      "name": "에스트라",
      "url": "https://www.rakuten.co.jp/aestura-japan/",
      "active": true
+    },
+    {
+     "id": "biohealboh",
+     "name": "바이오힐보",
+     "url": "https://www.rakuten.co.jp/biohealboh/",
+     "active": true
     }
    ]
   }
