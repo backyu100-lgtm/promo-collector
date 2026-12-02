@@ -67,6 +67,12 @@
      "name": "스킨1004",
      "url": "https://www.rakuten.co.jp/skin1004-official/",
      "active": true
+    },
+    {
+     "id": "torriden-official",
+     "name": "토리든",
+     "url": "https://www.rakuten.co.jp/torriden-official/",
+     "active": true
     }
    ]
   }
