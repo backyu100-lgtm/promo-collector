@@ -46,7 +46,7 @@ h3{font-size:14px;margin:22px 0 10px;color:var(--sub);font-weight:600}
 select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px;background:var(--card)}
 .cols{display:flex;gap:16px;align-items:flex-start}
 .col{flex:1;min-width:0}
-.col .cap{font-size:12px;color:var(--sub);margin-bottom:6px}
+.col .cap{font-size:12px;color:var(--sub);margin-bottom:6px;min-height:32px;display:flex;align-items:center;gap:8px}
 .page{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:1280px;margin:0 auto}
 .page img{display:block;width:100%;height:auto}
 .page .ph{background:#eee}
@@ -196,7 +196,7 @@ function parse() {
 let LAST = null;
 function render() {
   const r = parse();
-  if (r.id !== LAST) { VIEW.cmp = ""; LAST = r.id; }   // 다른 캡처로 가면 비교는 항상 닫힘
+  if (r.id !== LAST) { VIEW.cmp = ""; VIEW.cmpBrand = ""; LAST = r.id; }   // 다른 캡처로 가면 비교는 항상 닫힘
   const plats = [["all", "전체"], ...Object.entries(PLAT).map(([k, v]) => [k, v.label])];
   $("#plats").innerHTML = plats.map(([k, l]) => {
     const has = k === "all" || D.captures.some(c => c.platform === k);
@@ -319,7 +319,7 @@ function datePage(r, list) {
 }
 
 /* ── 캡처 보기 ── */
-let VIEW = {links: false, cmp: ""};
+let VIEW = {links: false, cmp: "", cmpBrand: ""};
 function tileSrc(t) {
   return t.drive ? `https://lh3.googleusercontent.com/d/${t.drive}=w1600` : t.src;
 }
@@ -337,11 +337,17 @@ function viewCapture(c, r) {
   const i = hist.findIndex(x => x.id === c.id);
   const newer = hist[i - 1], older = hist[i + 1];
   const same = c.same_as ? D.captures.find(x => x.id === c.same_as) : null;
-  const optOf = x => `<option value="${x.id}" ${VIEW.cmp === x.id ? "selected" : ""}>${fmtDate(x.date)} ${x.time}${x.promo && x.promo !== "상시" ? " · " + esc(x.promo) : ""}</option>`;
-  const others = D.captures.filter(x => x.platform !== c.platform && bkey(x) === bkey(c) && !x.same_as);
-  const opts = `<optgroup label="${esc(plabel(c.platform))}">${hist.filter(x => x.id !== c.id && !x.same_as).map(optOf).join("")}</optgroup>` +
-    Object.entries(group(others, x => x.platform)).map(([p, xs]) => `<optgroup label="${esc(plabel(p))}">${xs.map(optOf).join("")}</optgroup>`).join("");
-  const cmp = VIEW.cmp && D.captures.find(x => x.id === VIEW.cmp && x.id !== c.id && bkey(x) === bkey(c));
+  // 비교: 같은 플랫폼 안에서 브랜드 → 날짜 순으로 고름 (기본은 지금 보고 있는 브랜드)
+  const mine = bkey(c);
+  const cb = VIEW.cmpBrand || mine;
+  const pool = D.captures.filter(x => x.platform === c.platform && !x.same_as);
+  const groups = group(pool, bkey);
+  const bopts = Object.keys(groups).sort((a, b) =>
+      (b === mine) - (a === mine) || favOf(b, c.platform) - favOf(a, c.platform) || bname(groups[a][0]).localeCompare(bname(groups[b][0]), "ko"))
+    .map(k => `<option value="${esc(k)}" ${k === cb ? "selected" : ""}>${favOf(k, c.platform) ? "★ " : ""}${esc(bname(groups[k][0]))}${k === mine ? " (지금 브랜드)" : ""}</option>`).join("");
+  const dopts = (groups[cb] || []).filter(x => x.id !== c.id).map(x =>
+    `<option value="${x.id}" ${VIEW.cmp === x.id ? "selected" : ""}>${fmtDate(x.date)} ${x.time}${x.promo && x.promo !== "상시" ? " · " + esc(x.promo) : ""}</option>`).join("");
+  const cmp = VIEW.cmp && D.captures.find(x => x.id === VIEW.cmp && x.id !== c.id && x.platform === c.platform);
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
   return `<div class="viewtop">
       <b style="font-size:16px">${esc(bname(c))}</b>${promo}
@@ -351,16 +357,18 @@ function viewCapture(c, r) {
       ${older ? `<a class="btn" href="${href(r.plat, r.tab, r.key, older.id)}">‹ 이전 수집</a>` : ""}
       ${newer ? `<a class="btn" href="${href(r.plat, r.tab, r.key, newer.id)}">다음 수집 ›</a>` : ""}
       <button class="btn ${VIEW.links ? "on" : ""}" id="tglLinks">링크 표시</button>
-      <select id="cmpSel"><option value="">다른 날짜와 비교…</option>${opts}</select>
+      <span style="font-size:13px;color:var(--sub)">비교</span>
+      <select id="cmpBrand" title="비교할 브랜드">${bopts}</select>
+      <select id="cmpSel" title="비교할 날짜"><option value="">${cb === mine ? "다른 날짜 고르기…" : "날짜 고르기…"}</option>${dopts}</select>
       <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">원본 페이지 ↗</a>
       <button class="btn danger" onclick="requestDelete(['${esc(c.id)}'])">삭제</button>
     </div>
     <div class="cols">
-      <div class="col">${cmp ? `<div class="cap">${cmp.platform !== c.platform ? esc(plabel(c.platform)) + " · " : ""}${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
-      ${cmp ? `<div class="col"><div class="cap" style="display:flex;align-items:center;gap:8px"><span>${cmp.platform !== c.platform ? esc(plabel(cmp.platform)) + " · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</span><span style="flex:1"></span><button class="btn" onclick="closeCmp()">✕ 비교 닫기</button></div>${pageHTML(cmp)}</div>` : ""}
+      <div class="col">${cmp ? `<div class="cap">${bkey(cmp) !== mine ? esc(bname(c)) + " · " : ""}${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
+      ${cmp ? `<div class="col"><div class="cap" style="display:flex;align-items:center;gap:8px"><span>${bkey(cmp) !== mine ? "<b>" + esc(bname(cmp)) + "</b> · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</span><span style="flex:1"></span><button class="btn" onclick="closeCmp()">✕ 비교 닫기</button></div>${pageHTML(cmp)}</div>` : ""}
     </div>`;
 }
-function closeCmp() { VIEW.cmp = ""; const y = scrollY; render(); scrollTo(0, y); }
+function closeCmp() { VIEW.cmp = ""; VIEW.cmpBrand = ""; const y = scrollY; render(); scrollTo(0, y); }
 function afterView() {
   $("#tglLinks").onclick = () => {
     VIEW.links = !VIEW.links;
@@ -368,6 +376,13 @@ function afterView() {
     $("#tglLinks").classList.toggle("on", VIEW.links);
   };
   $("#cmpSel").onchange = e => { VIEW.cmp = e.target.value; const y = scrollY; render(); scrollTo(0, y); };
+  $("#cmpBrand").onchange = e => {   // 다른 브랜드를 고르면 그 브랜드의 가장 최근 캡처와 바로 비교
+    const r = parse(), c = D.captures.find(x => x.id === r.id);
+    VIEW.cmpBrand = e.target.value;
+    const latest = D.captures.find(x => x.platform === c.platform && !x.same_as && bkey(x) === VIEW.cmpBrand && x.id !== c.id);
+    VIEW.cmp = VIEW.cmpBrand === bkey(c) ? "" : (latest ? latest.id : "");
+    const y = scrollY; render(); scrollTo(0, y);
+  };
 }
 
 /* ── 삭제 (GitHub에 삭제 작업 요청 → 드라이브 조각은 휴지통으로) ── */
