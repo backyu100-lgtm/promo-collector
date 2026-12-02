@@ -134,6 +134,12 @@
      "name": "성분에디터",
      "url": "https://www.qoo10.jp/shop/sungbooneditor",
      "active": true
+    },
+    {
+     "id": "rejuall",
+     "name": "닥터리쥬올",
+     "url": "https://www.qoo10.jp/shop/rejuall",
+     "active": true
     }
    ]
   },
