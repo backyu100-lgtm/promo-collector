@@ -62,6 +62,12 @@
      "name": "코스알엑스",
      "url": "https://www.qoo10.jp/shop/cosrx",
      "active": true
+    },
+    {
+     "id": "torriden",
+     "name": "토리든",
+     "url": "https://www.qoo10.jp/shop/torriden",
+     "active": true
     }
    ]
   },
