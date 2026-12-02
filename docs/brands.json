@@ -186,7 +186,8 @@
      "id": "apr-japan",
      "name": "메디큐브",
      "url": "https://www.rakuten.co.jp/apr-japan/",
-     "active": true
+     "active": true,
+     "fav": true
     },
     {
      "id": "vtcosmetic-official",
