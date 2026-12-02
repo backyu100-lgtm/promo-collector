@@ -196,7 +196,7 @@ function parse() {
 let LAST = null;
 function render() {
   const r = parse();
-  if (r.id !== LAST) { if (LAST && r.id) VIEW.cmp = ""; LAST = r.id; }
+  if (r.id !== LAST) { VIEW.cmp = ""; LAST = r.id; }   // 다른 캡처로 가면 비교는 항상 닫힘
   const plats = [["all", "전체"], ...Object.entries(PLAT).map(([k, v]) => [k, v.label])];
   $("#plats").innerHTML = plats.map(([k, l]) => {
     const has = k === "all" || D.captures.some(c => c.platform === k);
@@ -341,7 +341,7 @@ function viewCapture(c, r) {
   const others = D.captures.filter(x => x.platform !== c.platform && bkey(x) === bkey(c) && !x.same_as);
   const opts = `<optgroup label="${esc(plabel(c.platform))}">${hist.filter(x => x.id !== c.id && !x.same_as).map(optOf).join("")}</optgroup>` +
     Object.entries(group(others, x => x.platform)).map(([p, xs]) => `<optgroup label="${esc(plabel(p))}">${xs.map(optOf).join("")}</optgroup>`).join("");
-  const cmp = VIEW.cmp && D.captures.find(x => x.id === VIEW.cmp);
+  const cmp = VIEW.cmp && D.captures.find(x => x.id === VIEW.cmp && x.id !== c.id && bkey(x) === bkey(c));
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
   return `<div class="viewtop">
       <b style="font-size:16px">${esc(bname(c))}</b>${promo}
@@ -357,9 +357,10 @@ function viewCapture(c, r) {
     </div>
     <div class="cols">
       <div class="col">${cmp ? `<div class="cap">${cmp.platform !== c.platform ? esc(plabel(c.platform)) + " · " : ""}${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
-      ${cmp ? `<div class="col"><div class="cap">${cmp.platform !== c.platform ? esc(plabel(cmp.platform)) + " · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</div>${pageHTML(cmp)}</div>` : ""}
+      ${cmp ? `<div class="col"><div class="cap" style="display:flex;align-items:center;gap:8px"><span>${cmp.platform !== c.platform ? esc(plabel(cmp.platform)) + " · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</span><span style="flex:1"></span><button class="btn" onclick="closeCmp()">✕ 비교 닫기</button></div>${pageHTML(cmp)}</div>` : ""}
     </div>`;
 }
+function closeCmp() { VIEW.cmp = ""; const y = scrollY; render(); scrollTo(0, y); }
 function afterView() {
   $("#tglLinks").onclick = () => {
     VIEW.links = !VIEW.links;
