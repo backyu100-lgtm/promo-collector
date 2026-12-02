@@ -37,7 +37,14 @@
   },
   "rakuten": {
    "label": "라쿠텐",
-   "brands": []
+   "brands": [
+    {
+     "id": "apr-japan",
+     "name": "메디큐브",
+     "url": "https://www.rakuten.co.jp/apr-japan/",
+     "active": true
+    }
+   ]
   }
  }
 }
