@@ -73,6 +73,12 @@
      "name": "토리든",
      "url": "https://www.rakuten.co.jp/torriden-official/",
      "active": true
+    },
+    {
+     "id": "aestura-japan",
+     "name": "에스트라",
+     "url": "https://www.rakuten.co.jp/aestura-japan/",
+     "active": true
     }
    ]
   }
