@@ -146,6 +146,12 @@
      "name": "셀라딕스",
      "url": "https://www.qoo10.jp/shop/celladix",
      "active": true
+    },
+    {
+     "id": "yunjac",
+     "name": "연작",
+     "url": "https://www.qoo10.jp/shop/yunjac",
+     "active": true
     }
    ]
   },
