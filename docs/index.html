@@ -70,8 +70,11 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .brow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
 .brow .u{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .brow.stop .nm{color:var(--sub);text-decoration:line-through}
-.addf{display:grid;grid-template-columns:90px 120px 1fr;gap:6px;margin-top:10px}
-.addf input,.addf select{margin:0;padding:7px 8px;font-size:13px;width:100%;border:1px solid var(--line);border-radius:7px}
+.addrow{display:flex;align-items:center;gap:6px;margin-top:8px}
+#modal .addrow input{margin:0;padding:7px 8px;font-size:13px;border:1px solid var(--line);border-radius:7px}
+#modal .addrow .in-n{width:140px;flex:none}
+#modal .addrow .in-u{flex:1;min-width:0;width:auto}
+.addrow .btn{white-space:nowrap}
 #modal input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:14px;margin:10px 0}
 #modal p{font-size:13px;color:var(--sub);margin:6px 0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:60}
@@ -509,35 +512,47 @@ async function openBrands() {
   } catch (e) { if (e.message === "http") closeModal(); return; }
   drawBrands();
 }
+let BTAB = "qoo10", BQ = "";
 function drawBrands(msg) {
   const P = BR.data.platforms;
-  const rows = Object.entries(P).map(([pk, pv]) => `
-    <h3 style="margin:16px 0 4px">${esc(pv.label)} <span style="font-weight:400">· ${pv.brands.filter(b => b.active !== false).length}개 수집 중</span></h3>
-    ${pv.brands.length ? pv.brands.map((b, i) => `<div class="brow ${b.active === false ? "stop" : ""}">
-      <span class="nm" style="min-width:80px;font-weight:600">${esc(b.name)}</span>
-      <a class="u" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a>
-      ${b.active === false
-        ? `<button class="btn" onclick="setActive('${pk}',${i},true)">다시 수집</button>`
-        : `<button class="btn" onclick="closeModal();runCollect('${esc(b.id)}','${esc(b.name)}')">지금 수집</button>
-           <button class="btn danger" onclick="setActive('${pk}',${i},false)">수집 중지</button>`}
-    </div>`).join("") : `<div class="brow" style="color:var(--sub)">아직 없어요</div>`}`).join("");
-  $("#modal").innerHTML = `<div class="box">
+  const ex = {qoo10: "https://www.qoo10.jp/shop/torriden", rakuten: "https://www.rakuten.co.jp/torriden-official/"};
+  const addRow = (pk, pv) => `<div class="addrow">
+      <b style="min-width:52px">${esc(pv.label)}</b>
+      <input class="in-n" id="nbN-${pk}" placeholder="이름 (예: 토리든)" onkeydown="if(event.key==='Enter')addBrand('${pk}',false)">
+      <input class="in-u" id="nbU-${pk}" placeholder="샵 주소 (예: ${ex[pk] || "https://..."})" onkeydown="if(event.key==='Enter')addBrand('${pk}',false)">
+      <button class="btn" onclick="addBrand('${pk}',false)">추가</button>
+      <button class="btn on" onclick="addBrand('${pk}',true)">추가+수집</button>
+    </div><div class="err" id="nbErr-${pk}"></div>`;
+  $("#modal").innerHTML = `<div class="box" style="max-width:760px">
     <div style="display:flex;align-items:center"><div style="font-weight:600;font-size:15px">브랜드 관리</div><span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button></div>
-    ${msg ? `<div style="margin-top:8px;font-size:13px;color:var(--acc)">${esc(msg)}</div>` : ""}
-    ${rows}
-    <h3 style="margin:20px 0 4px">브랜드 추가</h3>
-    <div class="addf">
-      <select id="nbP">${Object.entries(P).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}</select>
-      <input id="nbN" placeholder="이름 (예: 토리든)">
-      <input id="nbU" placeholder="샵 주소 (예: https://www.qoo10.jp/shop/torriden)">
+    <h3 style="margin:14px 0 6px">브랜드 추가</h3>
+    ${Object.entries(P).map(([pk, pv]) => addRow(pk, pv)).join("")}
+    <p style="margin-top:2px">엔터를 눌러도 추가돼요. 추가하면 칸이 비워져서 같은 플랫폼을 이어서 넣을 수 있어요. "추가+수집"은 바로 첫 캡처까지 찍어요.</p>
+    <div id="bmsg" style="font-size:13px;color:var(--acc);min-height:18px;margin-top:8px">${msg ? esc(msg) : ""}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin:8px 0 4px;flex-wrap:wrap">
+      <div class="seg" id="btabs"></div>
+      <input id="bq" placeholder="브랜드 검색" value="${esc(BQ)}" oninput="BQ=this.value;drawList()" style="margin:0;max-width:200px;padding:6px 9px;font-size:13px">
     </div>
-    <div class="err" id="nbErr"></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn" onclick="addBrand(false)">추가만</button>
-      <button class="btn on" onclick="addBrand(true)">추가하고 바로 수집</button>
-    </div>
+    <div id="blist"></div>
     <p>수집 중지한 브랜드는 다음 수집부터 빠지고, 이미 모은 캡처는 그대로 남아요.</p>
   </div>`;
+  drawList();
+}
+function drawList() {
+  const P = BR.data.platforms;
+  if (!P[BTAB]) BTAB = Object.keys(P)[0];
+  $("#btabs").innerHTML = Object.entries(P).map(([k, v]) =>
+    `<a class="${BTAB === k ? "on" : ""}" href="javascript:void 0" onclick="BTAB='${k}';drawList()">${esc(v.label)} ${v.brands.filter(b => b.active !== false).length}</a>`).join("");
+  const q = BQ.trim().toLowerCase();
+  const items = P[BTAB].brands.map((b, i) => [b, i]).filter(([b]) => !q || (b.name + " " + b.url).toLowerCase().includes(q));
+  $("#blist").innerHTML = items.length ? items.map(([b, i]) => `<div class="brow ${b.active === false ? "stop" : ""}">
+      <span class="nm" style="min-width:90px;font-weight:600">${esc(b.name)}</span>
+      <a class="u" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a>
+      ${b.active === false
+        ? `<button class="btn" onclick="setActive('${BTAB}',${i},true)">다시 수집</button>`
+        : `<button class="btn" onclick="closeModal();runCollect('${esc(b.id)}','${esc(b.name)}')">지금 수집</button>
+           <button class="btn danger" onclick="setActive('${BTAB}',${i},false)">수집 중지</button>`}
+    </div>`).join("") : `<div class="brow" style="color:var(--sub)">${q ? "검색 결과가 없어요" : "아직 없어요"}</div>`;
 }
 function makeId(url, name, list) {
   let id = "";
@@ -556,28 +571,33 @@ async function saveBrands(note) {
     body: JSON.stringify({message: "🏷 브랜드 관리: " + note, content: u8b64(body), sha: BR.sha, branch: "main"})});
   BR.sha = res.content.sha;
 }
-async function addBrand(collectNow) {
-  const pk = $("#nbP").value, name = $("#nbN").value.trim(), url = $("#nbU").value.trim();
-  const err = $("#nbErr");
-  if (!name) { err.textContent = "이름을 입력하세요"; $("#nbN").focus(); return; }
-  if (!/^https?:\/\//.test(url)) { err.textContent = "샵 주소를 https:// 부터 전부 붙여넣으세요"; $("#nbU").focus(); return; }
-  const list = BR.data.platforms[pk].brands;
+async function addBrand(pk, collectNow) {
+  const nI = $("#nbN-" + pk), uI = $("#nbU-" + pk), err = $("#nbErr-" + pk);
+  const name = nI.value.trim(), url = uI.value.trim();
+  err.textContent = "";
+  if (!name) { err.textContent = "이름을 입력하세요"; nI.focus(); return; }
+  if (!/^https?:\/\//.test(url)) { err.textContent = "샵 주소를 https:// 부터 전부 붙여넣으세요"; uI.focus(); return; }
+  const P = BR.data.platforms, list = P[pk].brands;
   const dup = list.find(b => b.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
   if (dup) { err.textContent = `이미 있는 주소예요 (${dup.name})`; return; }
   const host = pk === "qoo10" ? "qoo10.jp" : pk === "rakuten" ? "rakuten.co.jp" : "";
-  if (host && !url.includes(host)) { err.textContent = `${BR.data.platforms[pk].label} 주소가 아닌 것 같아요 (${host})`; return; }
+  if (host && !url.includes(host)) { err.textContent = `${P[pk].label} 주소가 아닌 것 같아요 (${host})`; uI.focus(); return; }
   const b = {id: makeId(url, name, list), name, url, active: true};
   list.push(b);
   try { await saveBrands(`${name} 추가`); } catch (e) { list.pop(); return; }
-  if (collectNow) { closeModal(); runCollect(b.id, name); }
-  else drawBrands(`${name}을(를) 추가했어요. 다음 자동 수집부터 들어가요.`);
+  if (collectNow) runCollect(b.id, name);
+  nI.value = ""; uI.value = ""; nI.focus();
+  BTAB = pk; BQ = ""; $("#bq").value = "";
+  $("#bmsg").textContent = `${P[pk].label}에 ${name}을(를) 추가했어요.` + (collectNow ? " 지금 수집 중이에요." : " 다음 수집부터 들어가요.");
+  drawList();
 }
 async function setActive(pk, i, on) {
   const b = BR.data.platforms[pk].brands[i];
   if (!on && !confirm(`${b.name} 수집을 중지할까요?\n이미 모은 캡처는 그대로 남아요.`)) return;
   b.active = on;
   try { await saveBrands(`${b.name} ${on ? "다시 수집" : "수집 중지"}`); } catch (e) { b.active = !on; return; }
-  drawBrands(`${b.name} ${on ? "다시 수집해요" : "수집을 중지했어요"}.`);
+  $("#bmsg").textContent = `${b.name} ${on ? "다시 수집해요" : "수집을 중지했어요"}.`;
+  drawList();
 }
 function closeModal() { $("#modal").hidden = true; }
 
