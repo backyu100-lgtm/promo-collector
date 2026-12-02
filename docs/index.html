@@ -126,7 +126,9 @@ async function decrypt(e, pw) {
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(e.iv)}, key, b64(e.ct))));
 }
 
+let LIVE = null;   // docs/brands.json (브랜드 관리에서 고친 이름이 바로 반영되도록)
 async function boot() {
+  try { LIVE = await (await fetch("brands.json", {cache: "no-store"})).json(); } catch (e) {}
   let meta = {encrypted: false};
   try { meta = await (await fetch("data/meta.json", {cache: "no-store"})).json(); } catch (e) {}
   if (meta.encrypted) {
@@ -158,9 +160,11 @@ function start(data) {
   D = data;
   D.captures.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   applyPending();
-  for (const [k, p] of Object.entries(D.platforms || {})) {
-    PLAT[k] = p;
-    for (const b of p.brands) BRAND[k + "/" + b.id] = b;
+  for (const src of [D.platforms || {}, (LIVE && LIVE.platforms) || {}]) {
+    for (const [k, p] of Object.entries(src)) {
+      PLAT[k] = {...(PLAT[k] || {}), label: p.label};
+      for (const b of p.brands) BRAND[k + "/" + b.id] = b;
+    }
   }
   $("#lock").hidden = true; $("#app").hidden = false;
   if (D.updated) $("#upd").textContent = "마지막 수집 " + D.updated.replace("T", " ").slice(0, 16);
@@ -222,29 +226,35 @@ function render() {
 }
 
 function keyLabel(r, list) {
-  if (r.tab === "brand") { const c = list.find(x => x.brand === r.key) || D.captures.find(x => x.brand === r.key); return c ? bname(c) : r.key; }
+  if (r.tab === "brand") { const c = D.captures.find(x => bkey(x) === norm(r.key) || x.brand === r.key); return c ? bname(c) : r.key; }
   if (r.tab === "date") return fmtDate(r.key);
   return r.key;
 }
-function bkey(c) { return c.brand; }
+// 플랫폼이 달라도 이름이 같으면 같은 브랜드로 묶는다 (띄어쓰기·대소문자 무시)
+const norm = t => String(t || "").replace(/\s+/g, "").toLowerCase();
+function bkey(c) { return norm(bname(c)); }
 
 /* ── 브랜드별 ── */
 function brandIndex(r, list) {
-  const latest = {};
-  for (const c of list) if (!latest[bkey(c)]) latest[bkey(c)] = c;
-  const items = Object.values(latest);
+  const g = group(list, bkey);
+  const items = Object.values(g);
   if (!items.length) return `<div class="empty">아직 수집된 캡처가 없어요</div>`;
-  return `<h2>브랜드</h2><div class="grid">` + items.map(c => {
-    const n = list.filter(x => x.brand === c.brand).length;
-    return card(c, href(r.plat, "brand", c.brand), bname(c), `${r.plat === "all" ? plabel(c.platform) + " · " : ""}최근 ${fmtDate(c.date)} · ${n}회 수집`, true);
+  return `<h2>브랜드</h2><div class="grid">` + items.map(cs => {
+    const c = cs[0];
+    const plats = [...new Set(cs.map(x => x.platform))].map(plabel).join("·");
+    return card(c, href(r.plat, "brand", bname(c)), bname(c), `${r.plat === "all" ? plats + " · " : ""}최근 ${fmtDate(c.date)} · ${cs.length}회 수집`, true);
   }).join("") + `</div>`;
 }
 function brandPage(r, list) {
-  const mine = list.filter(c => c.brand === r.key);
-  const byMonth = group(mine, c => c.date.slice(0, 7));
-  return `<h2>${esc(keyLabel(r, list))}</h2>` + Object.entries(byMonth).map(([m, cs]) =>
-    `<h3>${m.replace("-", "년 ")}월</h3><div class="grid">` +
-    cs.map(c => card(c, href(r.plat, "brand", r.key, c.id), `${fmtDate(c.date)} ${c.time}`, plabel(c.platform))).join("") + `</div>`).join("");
+  const mine = list.filter(c => bkey(c) === norm(r.key) || c.brand === r.key);
+  const byPlat = group(mine, c => c.platform);
+  const multi = Object.keys(byPlat).length > 1;
+  return `<h2>${esc(keyLabel(r, list))}</h2>` + Object.entries(byPlat).map(([p, ps]) =>
+    (multi ? `<h2 style="font-size:15px;margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)">${esc(plabel(p))}</h2>` : "") +
+    Object.entries(group(ps, c => c.date.slice(0, 7))).map(([m, cs]) =>
+      `<h3>${m.replace("-", "년 ")}월</h3><div class="grid">` +
+      cs.map(c => card(c, href(r.plat, "brand", r.key, c.id), `${fmtDate(c.date)} ${c.time}`, plabel(c.platform))).join("") + `</div>`).join("")
+  ).join("");
 }
 
 /* ── 행사별 ── */
@@ -311,9 +321,11 @@ function viewCapture(c, r) {
   const i = hist.findIndex(x => x.id === c.id);
   const newer = hist[i - 1], older = hist[i + 1];
   const same = c.same_as ? D.captures.find(x => x.id === c.same_as) : null;
-  const opts = hist.filter(x => x.id !== c.id && !x.same_as).map(x =>
-    `<option value="${x.id}" ${VIEW.cmp === x.id ? "selected" : ""}>${fmtDate(x.date)} ${x.time}${x.promo && x.promo !== "상시" ? " · " + esc(x.promo) : ""}</option>`).join("");
-  const cmp = VIEW.cmp && hist.find(x => x.id === VIEW.cmp);
+  const optOf = x => `<option value="${x.id}" ${VIEW.cmp === x.id ? "selected" : ""}>${fmtDate(x.date)} ${x.time}${x.promo && x.promo !== "상시" ? " · " + esc(x.promo) : ""}</option>`;
+  const others = D.captures.filter(x => x.platform !== c.platform && bkey(x) === bkey(c) && !x.same_as);
+  const opts = `<optgroup label="${esc(plabel(c.platform))}">${hist.filter(x => x.id !== c.id && !x.same_as).map(optOf).join("")}</optgroup>` +
+    Object.entries(group(others, x => x.platform)).map(([p, xs]) => `<optgroup label="${esc(plabel(p))}">${xs.map(optOf).join("")}</optgroup>`).join("");
+  const cmp = VIEW.cmp && D.captures.find(x => x.id === VIEW.cmp);
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
   return `<div class="viewtop">
       <b style="font-size:16px">${esc(bname(c))}</b>${promo}
@@ -328,8 +340,8 @@ function viewCapture(c, r) {
       <button class="btn danger" onclick="requestDelete(['${esc(c.id)}'])">삭제</button>
     </div>
     <div class="cols">
-      <div class="col">${cmp ? `<div class="cap">${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
-      ${cmp ? `<div class="col"><div class="cap">${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</div>${pageHTML(cmp)}</div>` : ""}
+      <div class="col">${cmp ? `<div class="cap">${cmp.platform !== c.platform ? esc(plabel(c.platform)) + " · " : ""}${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
+      ${cmp ? `<div class="col"><div class="cap">${cmp.platform !== c.platform ? esc(plabel(cmp.platform)) + " · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</div>${pageHTML(cmp)}</div>` : ""}
     </div>`;
 }
 function afterView() {
@@ -547,6 +559,7 @@ function drawList() {
   const items = P[BTAB].brands.map((b, i) => [b, i]).filter(([b]) => !q || (b.name + " " + b.url).toLowerCase().includes(q));
   $("#blist").innerHTML = items.length ? items.map(([b, i]) => `<div class="brow ${b.active === false ? "stop" : ""}">
       <span class="nm" style="min-width:90px;font-weight:600">${esc(b.name)}</span>
+      <button class="btn" style="padding:2px 7px" title="이름 고치기" onclick="renameBrand('${BTAB}',${i})">✏</button>
       <a class="u" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a>
       ${b.active === false
         ? `<button class="btn" onclick="setActive('${BTAB}',${i},true)">다시 수집</button>`
@@ -589,6 +602,16 @@ async function addBrand(pk, collectNow) {
   nI.value = ""; uI.value = ""; nI.focus();
   BTAB = pk; BQ = ""; $("#bq").value = "";
   $("#bmsg").textContent = `${P[pk].label}에 ${name}을(를) 추가했어요.` + (collectNow ? " 지금 수집 중이에요." : " 다음 수집부터 들어가요.");
+  drawList();
+}
+async function renameBrand(pk, i) {
+  const b = BR.data.platforms[pk].brands[i];
+  const v = (prompt(`새 이름을 입력하세요.\n큐텐과 라쿠텐에서 이름을 똑같이 쓰면 브랜드별 화면에서 하나로 묶여요.`, b.name) || "").trim();
+  if (!v || v === b.name) return;
+  const old = b.name; b.name = v;
+  try { await saveBrands(`${old} → ${v} 이름 변경`); } catch (e) { b.name = old; return; }
+  BRAND[pk + "/" + b.id] = b;
+  $("#bmsg").textContent = `${old} → ${v}로 바꿨어요. 1분쯤 뒤 새로고침하면 반영돼요.`;
   drawList();
 }
 async function setActive(pk, i, on) {
