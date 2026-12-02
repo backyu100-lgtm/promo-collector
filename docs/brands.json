@@ -80,6 +80,12 @@
      "name": "스킨앤랩",
      "url": "https://www.qoo10.jp/shop/skinnlab",
      "active": true
+    },
+    {
+     "id": "skin1004japan",
+     "name": "스킨1004",
+     "url": "https://www.qoo10.jp/shop/skin1004japan",
+     "active": true
     }
    ]
   },
