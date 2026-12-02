@@ -49,6 +49,12 @@
      "name": "브이티",
      "url": "https://www.rakuten.co.jp/vtcosmetic-official/",
      "active": true
+    },
+    {
+     "id": "anuajapan",
+     "name": "아누아",
+     "url": "https://www.rakuten.co.jp/anuajapan/",
+     "active": true
     }
    ]
   }
