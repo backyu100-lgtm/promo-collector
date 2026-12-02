@@ -86,6 +86,12 @@
      "name": "스킨1004",
      "url": "https://www.qoo10.jp/shop/skin1004japan",
      "active": true
+    },
+    {
+     "id": "perfectonefocus",
+     "name": "퍼펙트원포커스",
+     "url": "https://www.qoo10.jp/shop/perfectonefocus",
+     "active": true
     }
    ]
   },
