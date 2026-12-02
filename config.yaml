@@ -1,0 +1,40 @@
+# 프로모션 수집기 설정 파일
+# 브랜드를 추가할 때는 아래 형식대로 한 줄씩 늘리면 됩니다.
+#   id: 영어 소문자 (폴더 이름으로 쓰임, 바꾸지 마세요)
+#   name: 화면에 보일 이름
+
+platforms:
+  qoo10:
+    label: 큐텐
+    brands:
+      - { id: anua,      name: 아누아,   url: "https://www.qoo10.jp/shop/anua" }
+      - { id: celimax,   name: 셀리맥스, url: "https://www.qoo10.jp/shop/celimax" }
+      - { id: vt,        name: 브이티,   url: "https://www.qoo10.jp/shop/vtcosmetics" }
+      - { id: mediheal,  name: 메디힐,   url: "https://www.qoo10.jp/shop/medihealofficial" }
+      - { id: medicube,  name: 메디큐브, url: "https://www.qoo10.jp/shop/medicube" }
+  rakuten:
+    label: 라쿠텐
+    brands: []        # 나중에 추가 (예: { id: anua, name: 아누아, url: "https://www.rakuten.co.jp/..." })
+
+# 행사 자동 분류: 페이지 제목·배너 이미지 설명·상단 문구에 키워드가 있으면 그 행사로 분류
+# 위에서부터 먼저 걸리는 것 하나만 붙습니다. 아무것도 안 걸리면 "상시"
+promos:
+  qoo10:
+    - { name: メガ割,        keywords: ["メガ割", "MEGA割", "MEGAWARI", "メガワリ"] }
+    - { name: メガポ,        keywords: ["メガポ", "メガポイント", "MEGAPO"] }
+    - { name: ブラックフライデー, keywords: ["ブラックフライデー", "BLACK FRIDAY", "ブラフラ"] }
+    - { name: 福袋・新春,    keywords: ["福袋", "新春", "初売り"] }
+    - { name: クリスマス,    keywords: ["クリスマス", "Xmas", "X'mas", "ホリデー"] }
+    - { name: ブランド自体イベント, keywords: ["ブランドデー", "ブランドウィーク", "周年", "限定セット"] }
+  rakuten:
+    - { name: 楽天スーパーSALE, keywords: ["スーパーSALE", "スーパーセール"] }
+    - { name: お買い物マラソン, keywords: ["お買い物マラソン", "マラソン"] }
+
+capture:
+  width: 1280            # PC 화면 폭
+  segment: 2000          # 한 조각 높이(px). 뷰어에서 이어 붙여 보여줌
+  max_height: 24000      # 페이지가 이보다 길면 여기까지만 캡처 (상품 목록이 끝없이 길 때 대비)
+  scroll_step: 900
+  scroll_wait_ms: 350
+  webp_quality: 80
+  unchanged_ratio: 0.9   # 전날 캡처와 조각 90% 이상 같으면 "변화 없음"으로 기록하고 드라이브에 다시 올리지 않음

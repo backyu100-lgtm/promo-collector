@@ -1,0 +1,62 @@
+name: 프로모션 수집
+
+on:
+  schedule:
+    - cron: "23 1 * * *"      # 매일 한국시간 오전 10:23
+  workflow_dispatch:          # Actions 탭에서 수동 실행
+    inputs:
+      only:
+        description: "특정 브랜드만 (예: anua,celimax) — 비우면 전체"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: 브라우저 캐시
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+      - name: 설치
+        run: |
+          pip install -q -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: 수집
+        env:
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+        run: |
+          if [ -n "${{ inputs.only }}" ]; then
+            python collector.py --only "${{ inputs.only }}"
+          else
+            python collector.py
+          fi
+      - name: 기록 저장
+        if: always()
+        run: |
+          git config user.name "promo-collector-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A docs
+          git commit -m "📸 프로모션 수집 $(TZ=Asia/Seoul date '+%F %H:%M')" || exit 0
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1

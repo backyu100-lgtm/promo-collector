@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>프로모션 수집기</title>
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--line:#e4e2dc;--text:#222;--sub:#777;--acc:#d6336c;--acc-bg:#fdeef3;--sel:#efede8}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Hiragino Sans",sans-serif;background:var(--bg);color:var(--text)}
+a{color:inherit;text-decoration:none}
+header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+.logo{font-weight:600;font-size:15px;margin-right:6px}
+.seg{display:flex;background:var(--sel);border-radius:8px;padding:3px}
+.seg a{padding:5px 12px;border-radius:6px;font-size:13px;color:var(--sub)}
+.seg a.on{background:var(--card);color:var(--text);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+.seg a.off{opacity:.4;pointer-events:none}
+.crumb{padding:8px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--sub);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.crumb a{color:var(--acc)}
+.crumb .sep{color:#bbb}
+.upd{margin-left:auto;font-size:12px;color:var(--sub)}
+main{padding:18px;max-width:1400px;margin:0 auto}
+h2{font-size:17px;margin:4px 0 14px;font-weight:600}
+h3{font-size:14px;margin:22px 0 10px;color:var(--sub);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;transition:border-color .15s}
+.card:hover{border-color:#bbb}
+.card .th{aspect-ratio:4/3;background:#eee center top/cover no-repeat}
+.card .b{padding:8px 10px}
+.card .t{font-weight:600}
+.card .s{font-size:12px;color:var(--sub)}
+.card.dim{opacity:.55}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--acc-bg);color:var(--acc);margin-right:4px}
+.tag.g{background:var(--sel);color:var(--sub)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:none}
+.row:hover{background:#fafaf8}
+.row .n{margin-left:auto;color:var(--sub);font-size:12px}
+.viewtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:5px 11px;font-size:13px;cursor:pointer;color:var(--text)}
+.btn:hover{border-color:#bbb}
+.btn.on{background:var(--acc-bg);border-color:var(--acc);color:var(--acc)}
+select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:13px;background:var(--card)}
+.cols{display:flex;gap:16px;align-items:flex-start}
+.col{flex:1;min-width:0}
+.col .cap{font-size:12px;color:var(--sub);margin-bottom:6px}
+.page{position:relative;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:1280px;margin:0 auto}
+.page img{display:block;width:100%;height:auto}
+.page .ph{background:#eee}
+.lk{position:absolute;border:2px solid rgba(214,51,108,.55);background:rgba(214,51,108,.06);border-radius:3px;display:none}
+.showlinks .lk{display:block}
+.lk:hover{background:rgba(214,51,108,.18)}
+.empty{color:var(--sub);padding:40px;text-align:center}
+#lock{max-width:340px;margin:120px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
+#lock input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;margin:14px 0 8px}
+.err{color:#c92a2a;font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<div id="lock" hidden>
+  <div style="font-weight:600;font-size:16px">프로모션 수집기</div>
+  <input type="password" id="pw" placeholder="비밀번호" autocomplete="current-password">
+  <div class="err" id="pwerr"></div>
+  <button class="btn" onclick="unlock()">열기</button>
+</div>
+<div id="app" hidden>
+<header>
+  <div class="bar">
+    <span class="logo">프로모션 수집기</span>
+    <div class="seg" id="plats"></div>
+    <div class="seg" id="tabs"></div>
+    <span class="upd" id="upd"></span>
+  </div>
+  <div class="crumb" id="crumb"></div>
+</header>
+<main id="main"></main>
+</div>
+
+<script>
+let D = null, BRAND = {}, PLAT = {};
+const TABS = {brand: "브랜드별", promo: "행사별", date: "날짜별"};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const enc = encodeURIComponent;
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const DOW = "일월화수목금토";
+const fmtDate = d => { const x = new Date(d + "T00:00:00"); return `${x.getMonth()+1}/${x.getDate()} (${DOW[x.getDay()]})`; };
+
+async function decrypt(e, pw) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(e.salt), iterations: e.iter, hash: "SHA-256"},
+    base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(e.iv)}, key, b64(e.ct))));
+}
+
+async function boot() {
+  let meta = {encrypted: false};
+  try { meta = await (await fetch("data/meta.json", {cache: "no-store"})).json(); } catch (e) {}
+  if (meta.encrypted) {
+    const saved = sessionStorageGet("pcpw");
+    if (saved && await tryOpen(saved)) return;
+    $("#lock").hidden = false;
+    $("#pw").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
+    $("#pw").focus();
+  } else {
+    try { start(await (await fetch("data/captures.json", {cache: "no-store"})).json()); }
+    catch (e) { start({captures: [], platforms: {}}); }
+  }
+}
+function sessionStorageGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+function sessionStorageSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
+async function tryOpen(pw) {
+  try {
+    const e = await (await fetch("data/captures.enc.json", {cache: "no-store"})).json();
+    start(await decrypt(e, pw)); sessionStorageSet("pcpw", pw); return true;
+  } catch (e) { return false; }
+}
+async function unlock() {
+  const pw = $("#pw").value;
+  if (!pw) { $("#pwerr").textContent = "비밀번호를 입력하세요"; return; }
+  if (!(await tryOpen(pw))) $("#pwerr").textContent = "비밀번호가 맞지 않아요";
+}
+
+function start(data) {
+  D = data;
+  D.captures.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  for (const [k, p] of Object.entries(D.platforms || {})) {
+    PLAT[k] = p;
+    for (const b of p.brands) BRAND[k + "/" + b.id] = b;
+  }
+  $("#lock").hidden = true; $("#app").hidden = false;
+  if (D.updated) $("#upd").textContent = "마지막 수집 " + D.updated.replace("T", " ").slice(0, 16);
+  window.addEventListener("hashchange", render);
+  render();
+}
+
+const bname = c => (BRAND[c.platform + "/" + c.brand] || {}).name || c.brand;
+const plabel = k => (PLAT[k] || {}).label || k;
+function caps(plat) { return D.captures.filter(c => plat === "all" || c.platform === plat); }
+function href(...parts) { return "#/" + parts.map(enc).join("/"); }
+function thumb(c) { return c.thumb ? `style="background-image:url('${esc(c.thumb)}')"` : ""; }
+function card(c, link, title, sub, nodim) {
+  const same = c.same_as ? `<span class="tag g">변화 없음</span>` : "";
+  const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
+  return `<a class="card ${c.same_as && !nodim ? "dim" : ""}" href="${link}"><div class="th" ${thumb(c)}></div>
+    <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div><div>${promo}${same}</div></div></a>`;
+}
+
+function parse() {
+  const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const plat = p[0] || "all", tab = TABS[p[1]] ? p[1] : "brand";
+  return {plat, tab, key: p[2], id: p[3]};
+}
+
+let LAST = null;
+function render() {
+  const r = parse();
+  if (r.id !== LAST) { if (LAST && r.id) VIEW.cmp = ""; LAST = r.id; }
+  const plats = [["all", "전체"], ...Object.entries(PLAT).map(([k, v]) => [k, v.label])];
+  $("#plats").innerHTML = plats.map(([k, l]) => {
+    const has = k === "all" || D.captures.some(c => c.platform === k);
+    return `<a class="${r.plat === k ? "on" : ""} ${has ? "" : "off"}" href="${href(k, r.tab)}">${esc(l)}</a>`;
+  }).join("");
+  $("#tabs").innerHTML = Object.entries(TABS).map(([k, l]) =>
+    `<a class="${r.tab === k ? "on" : ""}" href="${href(r.plat, k)}">${l}</a>`).join("");
+
+  const cr = [`<a href="${href(r.plat, r.tab)}">${r.plat === "all" ? "전체" : esc(plabel(r.plat))} · ${TABS[r.tab]}</a>`];
+  const list = caps(r.plat);
+  let html = "";
+  if (r.id) {
+    const c = D.captures.find(x => x.id === r.id);
+    cr.push(`<a href="${href(r.plat, r.tab, r.key)}">${esc(keyLabel(r, list))}</a>`);
+    if (c) cr.push(`<span>${esc(bname(c))} · ${fmtDate(c.date)} ${esc(c.time)}</span>`);
+    html = c ? viewCapture(c, r) : `<div class="empty">캡처를 찾을 수 없어요</div>`;
+  } else if (r.key) {
+    cr.push(`<span>${esc(keyLabel(r, list))}</span>`);
+    html = ({brand: brandPage, promo: promoPage, date: datePage})[r.tab](r, list);
+  } else {
+    html = ({brand: brandIndex, promo: promoIndex, date: dateIndex})[r.tab](r, list);
+  }
+  $("#crumb").innerHTML = cr.join(`<span class="sep">›</span>`);
+  $("#main").innerHTML = html;
+  if (r.id) afterView();
+  window.scrollTo(0, 0);
+}
+
+function keyLabel(r, list) {
+  if (r.tab === "brand") { const c = list.find(x => x.brand === r.key) || D.captures.find(x => x.brand === r.key); return c ? bname(c) : r.key; }
+  if (r.tab === "date") return fmtDate(r.key);
+  return r.key;
+}
+function bkey(c) { return c.brand; }
+
+/* ── 브랜드별 ── */
+function brandIndex(r, list) {
+  const latest = {};
+  for (const c of list) if (!latest[bkey(c)]) latest[bkey(c)] = c;
+  const items = Object.values(latest);
+  if (!items.length) return `<div class="empty">아직 수집된 캡처가 없어요</div>`;
+  return `<h2>브랜드</h2><div class="grid">` + items.map(c => {
+    const n = list.filter(x => x.brand === c.brand).length;
+    return card(c, href(r.plat, "brand", c.brand), bname(c), `${r.plat === "all" ? plabel(c.platform) + " · " : ""}최근 ${fmtDate(c.date)} · ${n}회 수집`, true);
+  }).join("") + `</div>`;
+}
+function brandPage(r, list) {
+  const mine = list.filter(c => c.brand === r.key);
+  const byMonth = group(mine, c => c.date.slice(0, 7));
+  return `<h2>${esc(keyLabel(r, list))}</h2>` + Object.entries(byMonth).map(([m, cs]) =>
+    `<h3>${m.replace("-", "년 ")}월</h3><div class="grid">` +
+    cs.map(c => card(c, href(r.plat, "brand", r.key, c.id), `${fmtDate(c.date)} ${c.time}`, plabel(c.platform))).join("") + `</div>`).join("");
+}
+
+/* ── 행사별 ── */
+function promoIndex(r, list) {
+  const g = group(list, c => c.promo || "상시");
+  const names = Object.keys(g).sort((a, b) => (a === "상시") - (b === "상시"));
+  if (!names.length) return `<div class="empty">아직 수집된 캡처가 없어요</div>`;
+  return `<h2>행사</h2><div class="list">` + names.map(n => {
+    const cs = g[n], brands = new Set(cs.map(c => c.brand)).size;
+    const months = [...new Set(cs.map(c => c.date.slice(0, 7)))];
+    return `<a class="row" href="${href(r.plat, "promo", n)}"><span class="tag ${n === "상시" ? "g" : ""}">${esc(n)}</span>
+      <span>${brands}개 브랜드</span><span class="n">${months.map(m => m.slice(2).replace("-", ".")).join(" · ")}회차 · ${cs.length}건</span></a>`;
+  }).join("") + `</div>`;
+}
+function promoPage(r, list) {
+  const mine = list.filter(c => (c.promo || "상시") === r.key);
+  const byMonth = group(mine, c => c.date.slice(0, 7));
+  return `<h2>${esc(r.key)}</h2>` + Object.entries(byMonth).map(([m, cs]) => {
+    const byDate = group(cs, c => c.date);
+    return `<h3>${m.replace("-", "년 ")}월 회차</h3>` + Object.entries(byDate).map(([d, xs]) =>
+      `<div style="font-size:13px;margin:12px 0 8px;font-weight:600">${fmtDate(d)}</div><div class="grid">` +
+      xs.map(c => card(c, href(r.plat, "promo", r.key, c.id), bname(c), `${plabel(c.platform)} · ${c.time}`)).join("") + `</div>`).join("");
+  }).join("");
+}
+
+/* ── 날짜별 ── */
+function dateIndex(r, list) {
+  const g = group(list, c => c.date);
+  const days = Object.keys(g);
+  if (!days.length) return `<div class="empty">아직 수집된 캡처가 없어요</div>`;
+  const byMonth = group(days, d => d.slice(0, 7));
+  return `<h2>날짜</h2>` + Object.entries(byMonth).map(([m, ds]) =>
+    `<h3>${m.replace("-", "년 ")}월</h3><div class="list">` + ds.map(d => {
+      const cs = g[d], nb = new Set(cs.map(c => c.platform + c.brand)).size, changed = new Set(cs.filter(c => !c.same_as).map(c => c.platform + c.brand)).size;
+      const promos = [...new Set(cs.map(c => c.promo).filter(p => p && p !== "상시"))];
+      return `<a class="row" href="${href(r.plat, "date", d)}"><b>${fmtDate(d)}</b>${promos.map(p => `<span class="tag">${esc(p)}</span>`).join("")}
+        <span class="n">${nb}개 브랜드 · 바뀐 곳 ${changed}</span></a>`;
+    }).join("") + `</div>`).join("");
+}
+function datePage(r, list) {
+  const mine = list.filter(c => c.date === r.key);
+  const byPlat = group(mine, c => c.platform);
+  return `<h2>${fmtDate(r.key)}</h2>` + Object.entries(byPlat).map(([p, cs]) =>
+    `<h3>${esc(plabel(p))}</h3><div class="grid">` +
+    cs.map(c => card(c, href(r.plat, "date", r.key, c.id), bname(c), c.time)).join("") + `</div>`).join("");
+}
+
+/* ── 캡처 보기 ── */
+let VIEW = {links: false, cmp: ""};
+function tileSrc(t) {
+  return t.drive ? `https://lh3.googleusercontent.com/d/${t.drive}=w1600` : t.src;
+}
+function pageHTML(c) {
+  const total = c.tiles.reduce((s, t) => s + t.h, 0) || 1;
+  const imgs = c.tiles.map((t, i) => `<img loading="${i < 2 ? "eager" : "lazy"}" class="ph" alt="" width="${c.width}" height="${t.h}"
+    src="${esc(tileSrc(t))}" ${t.drive ? `onerror="this.onerror=null;this.src='https://drive.google.com/thumbnail?id=${t.drive}&sz=w1600'"` : ""}>`).join("");
+  const links = (c.links || []).filter(l => l.y < total).map(l =>
+    `<a class="lk" target="_blank" rel="noopener" href="${esc(l.href)}" title="${esc(l.href)}"
+      style="left:${l.x / c.width * 100}%;top:${l.y / total * 100}%;width:${l.w / c.width * 100}%;height:${l.h / total * 100}%"></a>`).join("");
+  return `<div class="page ${VIEW.links ? "showlinks" : ""}">${imgs}${links}</div>`;
+}
+function viewCapture(c, r) {
+  const hist = D.captures.filter(x => x.platform === c.platform && x.brand === c.brand);
+  const i = hist.findIndex(x => x.id === c.id);
+  const newer = hist[i - 1], older = hist[i + 1];
+  const same = c.same_as ? D.captures.find(x => x.id === c.same_as) : null;
+  const opts = hist.filter(x => x.id !== c.id && !x.same_as).map(x =>
+    `<option value="${x.id}" ${VIEW.cmp === x.id ? "selected" : ""}>${fmtDate(x.date)} ${x.time}${x.promo && x.promo !== "상시" ? " · " + esc(x.promo) : ""}</option>`).join("");
+  const cmp = VIEW.cmp && hist.find(x => x.id === VIEW.cmp);
+  const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
+  return `<div class="viewtop">
+      <b style="font-size:16px">${esc(bname(c))}</b>${promo}
+      <span style="color:var(--sub);font-size:13px">${esc(plabel(c.platform))} · ${fmtDate(c.date)} ${c.time} · 높이 ${c.height.toLocaleString()}px</span>
+      ${same ? `<span class="tag g">${fmtDate(same.date)}과 같은 화면</span>` : ""}
+      <span style="flex:1"></span>
+      ${older ? `<a class="btn" href="${href(r.plat, r.tab, r.key, older.id)}">‹ 이전 수집</a>` : ""}
+      ${newer ? `<a class="btn" href="${href(r.plat, r.tab, r.key, newer.id)}">다음 수집 ›</a>` : ""}
+      <button class="btn ${VIEW.links ? "on" : ""}" id="tglLinks">링크 표시</button>
+      <select id="cmpSel"><option value="">다른 날짜와 비교…</option>${opts}</select>
+      <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">원본 페이지 ↗</a>
+    </div>
+    <div class="cols">
+      <div class="col">${cmp ? `<div class="cap">${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
+      ${cmp ? `<div class="col"><div class="cap">${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</div>${pageHTML(cmp)}</div>` : ""}
+    </div>`;
+}
+function afterView() {
+  $("#tglLinks").onclick = () => {
+    VIEW.links = !VIEW.links;
+    document.querySelectorAll(".page").forEach(p => p.classList.toggle("showlinks", VIEW.links));
+    $("#tglLinks").classList.toggle("on", VIEW.links);
+  };
+  $("#cmpSel").onchange = e => { VIEW.cmp = e.target.value; const y = scrollY; render(); scrollTo(0, y); };
+}
+
+function group(arr, f) { const g = {}; for (const x of arr) (g[f(x)] ||= []).push(x); return g; }
+boot();
+</script>
+</body>
+</html>
