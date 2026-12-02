@@ -55,6 +55,12 @@
      "name": "아누아",
      "url": "https://www.rakuten.co.jp/anuajapan/",
      "active": true
+    },
+    {
+     "id": "manyo-official",
+     "name": "마녀공장",
+     "url": "https://www.rakuten.co.jp/manyo-official/",
+     "active": true
     }
    ]
   }
