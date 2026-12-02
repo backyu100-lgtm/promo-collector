@@ -74,6 +74,12 @@
      "name": "이즈엔트리",
      "url": "https://www.qoo10.jp/shop/isntree",
      "active": true
+    },
+    {
+     "id": "skinnlab",
+     "name": "스킨앤랩",
+     "url": "https://www.qoo10.jp/shop/skinnlab",
+     "active": true
     }
    ]
   },
