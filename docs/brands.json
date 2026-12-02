@@ -98,6 +98,12 @@
      "name": "달바",
      "url": "https://www.qoo10.jp/shop/dalba",
      "active": true
+    },
+    {
+     "id": "romand",
+     "name": "롬앤",
+     "url": "https://www.qoo10.jp/shop/ROMAND",
+     "active": true
     }
    ]
   },
