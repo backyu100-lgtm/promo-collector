@@ -1,20 +1,5 @@
 # 프로모션 수집기 설정 파일
-# 브랜드를 추가할 때는 아래 형식대로 한 줄씩 늘리면 됩니다.
-#   id: 영어 소문자 (폴더 이름으로 쓰임, 바꾸지 마세요)
-#   name: 화면에 보일 이름
-
-platforms:
-  qoo10:
-    label: 큐텐
-    brands:
-      - { id: anua,      name: 아누아,   url: "https://www.qoo10.jp/shop/anua" }
-      - { id: celimax,   name: 셀리맥스, url: "https://www.qoo10.jp/shop/celimax" }
-      - { id: vt,        name: 브이티,   url: "https://www.qoo10.jp/shop/vtcosmetics" }
-      - { id: mediheal,  name: 메디힐,   url: "https://www.qoo10.jp/shop/medihealofficial" }
-      - { id: medicube,  name: 메디큐브, url: "https://www.qoo10.jp/shop/medicube" }
-  rakuten:
-    label: 라쿠텐
-    brands: []        # 나중에 추가 (예: { id: anua, name: 아누아, url: "https://www.rakuten.co.jp/..." })
+# 브랜드 목록은 docs/brands.json 에 있습니다 → 뷰어 ⚙ 설정의 "브랜드 관리"에서 추가·중지하세요.
 
 # 행사 자동 분류: 페이지 제목·배너 이미지 설명·상단 문구에 키워드가 있으면 그 행사로 분류
 # 위에서부터 먼저 걸리는 것 하나만 붙습니다. 아무것도 안 걸리면 "상시"

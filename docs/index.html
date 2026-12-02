@@ -66,7 +66,12 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .btn.danger:hover{border-color:#c92a2a}
 #selbar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 18px;display:flex;gap:10px;align-items:center;z-index:15}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50}
-#modal .box{background:var(--card);border-radius:12px;padding:20px 22px;max-width:520px;width:92%}
+#modal .box{background:var(--card);border-radius:12px;padding:20px 22px;max-width:620px;width:92%;max-height:86vh;overflow:auto}
+.brow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.brow .u{color:var(--sub);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.brow.stop .nm{color:var(--sub);text-decoration:line-through}
+.addf{display:grid;grid-template-columns:90px 120px 1fr;gap:6px;margin-top:10px}
+.addf input,.addf select{margin:0;padding:7px 8px;font-size:13px;width:100%;border:1px solid var(--line);border-radius:7px}
 #modal input{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:14px;margin:10px 0}
 #modal p{font-size:13px;color:var(--sub);margin:6px 0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;z-index:60}
@@ -86,6 +91,9 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
     <div class="seg" id="plats"></div>
     <div class="seg" id="tabs"></div>
     <span class="upd" id="upd"></span>
+    <span id="runStat" style="font-size:12px"></span>
+    <button class="btn on" onclick="openCollect()">📸 수집하기</button>
+    <button class="btn" onclick="openBrands()">브랜드 관리</button>
     <button class="btn" id="selBtn" onclick="toggleSel()">선택 삭제</button>
     <button class="btn" onclick="openSettings()" aria-label="설정">⚙ 설정</button>
   </div>
@@ -411,7 +419,7 @@ function openSettings(msg) {
   $("#modal").innerHTML = `<div class="box">
     <div style="font-weight:600;font-size:15px">⚙ 설정</div>
     ${msg ? `<div class="err" style="margin-top:8px">${esc(msg)}</div>` : ""}
-    <p style="margin-top:12px"><b style="color:var(--text)">GitHub 키</b> — 삭제 버튼을 쓰려면 필요해요. 이 기기 브라우저에만 저장돼요.</p>
+    <p style="margin-top:12px"><b style="color:var(--text)">GitHub 키</b> — 수집하기·삭제·브랜드 관리에 필요해요. 이 기기 브라우저에만 저장돼요.</p>
     <p>광고 탐정 승규에 쓰던 키라면, <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener" style="color:var(--acc)">GitHub 키 관리</a>에서 그 키를 눌러 <b>Repository access</b>에 <b>promo-collector</b>를 추가하면 그대로 쓸 수 있어요. 권한은 Contents·Actions 모두 Read and write.</p>
     <input id="tokIn" type="password" placeholder="${has ? "등록됨 — 바꾸려면 새 키 입력" : "github_pat_..."}">
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -425,6 +433,151 @@ function saveTok() {
   const v = $("#tokIn").value.trim();
   if (!v) { $("#tokIn").focus(); return; }
   ls.set("pcGhToken", v); closeModal(); toast("GitHub 키를 저장했어요");
+}
+
+/* ── GitHub 호출 공통 ── */
+async function gh(path, opt = {}) {
+  const token = ls.get("pcGhToken");
+  if (!token) { openSettings("먼저 GitHub 키를 등록하세요."); throw new Error("notoken"); }
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${REPO}/${path}`, {...opt,
+      headers: {Authorization: "Bearer " + token, Accept: "application/vnd.github+json", ...(opt.headers || {})}});
+  } catch (e) { toast("인터넷 연결을 확인하고 다시 해보세요."); throw e; }
+  if (res.status === 401 || res.status === 403 || res.status === 404) {
+    openSettings("GitHub 키가 맞지 않거나 권한이 부족해요. 키를 다시 확인하세요."); throw new Error("auth");
+  }
+  if (!res.ok && res.status !== 204) { toast("GitHub 요청 실패 (" + res.status + "). 잠시 뒤 다시 해보세요."); throw new Error("http"); }
+  return res.status === 204 ? null : res.json();
+}
+
+/* ── 수집하기 ── */
+function openCollect() {
+  const r = parse();
+  const cur = r.tab === "brand" && r.key ? D.captures.find(c => c.brand === r.key) : null;
+  $("#modal").innerHTML = `<div class="box">
+    <div style="font-weight:600;font-size:15px">📸 지금 수집하기</div>
+    <p style="margin-top:10px">매일 오전 10:23에 자동으로 수집돼요. 행사가 바뀐 날처럼 바로 보고 싶을 때 쓰세요. 브랜드 5개 기준 3~5분 걸려요.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn on" onclick="runCollect('')">전체 브랜드 수집</button>
+      ${cur ? `<button class="btn" onclick="runCollect('${esc(cur.brand)}', '${esc(bname(cur))}')">${esc(bname(cur))}만 수집</button>` : ""}
+      <span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button>
+    </div></div>`;
+  $("#modal").hidden = false;
+}
+async function runCollect(only, label) {
+  try {
+    await gh("actions/workflows/collect.yml/dispatches", {method: "POST",
+      body: JSON.stringify({ref: "main", inputs: {only: only || ""}})});
+  } catch (e) { return; }
+  closeModal();
+  toast(`${label || "전체 브랜드"} 수집을 시작했어요.`);
+  watchRun(Date.now());
+}
+async function watchRun(since) {
+  const st = $("#runStat");
+  st.innerHTML = `<span class="tag">수집 준비 중…</span>`;
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, i ? 15000 : 5000));
+    let run;
+    try {
+      const j = await gh("actions/workflows/collect.yml/runs?per_page=3");
+      run = (j.workflow_runs || []).find(x => new Date(x.created_at).getTime() > since - 60000);
+    } catch (e) { st.textContent = ""; return; }
+    if (!run) continue;
+    if (run.status !== "completed") { st.innerHTML = `<span class="tag">수집 중…</span>`; continue; }
+    if (run.conclusion === "success") {
+      st.innerHTML = `<span class="tag">수집 완료</span>`;
+      toast("수집이 끝났어요. 1분쯤 뒤 새로고침하면 보여요.", 8000);
+    } else {
+      st.innerHTML = `<a class="tag" style="background:#fde8e8;color:#c92a2a" href="${run.html_url}" target="_blank" rel="noopener">수집 실패 — 기록 보기</a>`;
+    }
+    return;
+  }
+  st.textContent = "";
+}
+
+/* ── 브랜드 관리 (docs/brands.json 을 GitHub에서 직접 고침) ── */
+let BR = null;
+const u8b64 = str => { let b = ""; for (const x of new TextEncoder().encode(str)) b += String.fromCharCode(x); return btoa(b); };
+async function openBrands() {
+  $("#modal").innerHTML = `<div class="box"><div style="font-weight:600;font-size:15px">브랜드 관리</div><p>불러오는 중…</p></div>`;
+  $("#modal").hidden = false;
+  try {
+    const f = await gh("contents/docs/brands.json?ref=main");
+    BR = {sha: f.sha, data: JSON.parse(new TextDecoder().decode(b64(f.content.replace(/\n/g, ""))))};
+  } catch (e) { if (e.message === "http") closeModal(); return; }
+  drawBrands();
+}
+function drawBrands(msg) {
+  const P = BR.data.platforms;
+  const rows = Object.entries(P).map(([pk, pv]) => `
+    <h3 style="margin:16px 0 4px">${esc(pv.label)} <span style="font-weight:400">· ${pv.brands.filter(b => b.active !== false).length}개 수집 중</span></h3>
+    ${pv.brands.length ? pv.brands.map((b, i) => `<div class="brow ${b.active === false ? "stop" : ""}">
+      <span class="nm" style="min-width:80px;font-weight:600">${esc(b.name)}</span>
+      <a class="u" href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a>
+      ${b.active === false
+        ? `<button class="btn" onclick="setActive('${pk}',${i},true)">다시 수집</button>`
+        : `<button class="btn" onclick="closeModal();runCollect('${esc(b.id)}','${esc(b.name)}')">지금 수집</button>
+           <button class="btn danger" onclick="setActive('${pk}',${i},false)">수집 중지</button>`}
+    </div>`).join("") : `<div class="brow" style="color:var(--sub)">아직 없어요</div>`}`).join("");
+  $("#modal").innerHTML = `<div class="box">
+    <div style="display:flex;align-items:center"><div style="font-weight:600;font-size:15px">브랜드 관리</div><span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button></div>
+    ${msg ? `<div style="margin-top:8px;font-size:13px;color:var(--acc)">${esc(msg)}</div>` : ""}
+    ${rows}
+    <h3 style="margin:20px 0 4px">브랜드 추가</h3>
+    <div class="addf">
+      <select id="nbP">${Object.entries(P).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join("")}</select>
+      <input id="nbN" placeholder="이름 (예: 토리든)">
+      <input id="nbU" placeholder="샵 주소 (예: https://www.qoo10.jp/shop/torriden)">
+    </div>
+    <div class="err" id="nbErr"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" onclick="addBrand(false)">추가만</button>
+      <button class="btn on" onclick="addBrand(true)">추가하고 바로 수집</button>
+    </div>
+    <p>수집 중지한 브랜드는 다음 수집부터 빠지고, 이미 모은 캡처는 그대로 남아요.</p>
+  </div>`;
+}
+function makeId(url, name, list) {
+  let id = "";
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    id = (parts[parts.indexOf("shop") + 1] || parts[parts.length - 1] || "").toLowerCase();
+  } catch (e) {}
+  id = id.replace(/[^a-z0-9_-]/g, "").slice(0, 40) || "brand" + Date.now().toString(36);
+  let out = id, n = 2;
+  while (list.some(b => b.id === out)) out = id + "-" + n++;
+  return out;
+}
+async function saveBrands(note) {
+  const body = JSON.stringify(BR.data, null, 1) + "\n";
+  const res = await gh("contents/docs/brands.json", {method: "PUT",
+    body: JSON.stringify({message: "🏷 브랜드 관리: " + note, content: u8b64(body), sha: BR.sha, branch: "main"})});
+  BR.sha = res.content.sha;
+}
+async function addBrand(collectNow) {
+  const pk = $("#nbP").value, name = $("#nbN").value.trim(), url = $("#nbU").value.trim();
+  const err = $("#nbErr");
+  if (!name) { err.textContent = "이름을 입력하세요"; $("#nbN").focus(); return; }
+  if (!/^https?:\/\//.test(url)) { err.textContent = "샵 주소를 https:// 부터 전부 붙여넣으세요"; $("#nbU").focus(); return; }
+  const list = BR.data.platforms[pk].brands;
+  const dup = list.find(b => b.url.replace(/\/$/, "") === url.replace(/\/$/, ""));
+  if (dup) { err.textContent = `이미 있는 주소예요 (${dup.name})`; return; }
+  const host = pk === "qoo10" ? "qoo10.jp" : pk === "rakuten" ? "rakuten.co.jp" : "";
+  if (host && !url.includes(host)) { err.textContent = `${BR.data.platforms[pk].label} 주소가 아닌 것 같아요 (${host})`; return; }
+  const b = {id: makeId(url, name, list), name, url, active: true};
+  list.push(b);
+  try { await saveBrands(`${name} 추가`); } catch (e) { list.pop(); return; }
+  if (collectNow) { closeModal(); runCollect(b.id, name); }
+  else drawBrands(`${name}을(를) 추가했어요. 다음 자동 수집부터 들어가요.`);
+}
+async function setActive(pk, i, on) {
+  const b = BR.data.platforms[pk].brands[i];
+  if (!on && !confirm(`${b.name} 수집을 중지할까요?\n이미 모은 캡처는 그대로 남아요.`)) return;
+  b.active = on;
+  try { await saveBrands(`${b.name} ${on ? "다시 수집" : "수집 중지"}`); } catch (e) { b.active = !on; return; }
+  drawBrands(`${b.name} ${on ? "다시 수집해요" : "수집을 중지했어요"}.`);
 }
 function closeModal() { $("#modal").hidden = true; }
 

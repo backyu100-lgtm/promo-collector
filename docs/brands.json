@@ -1,0 +1,43 @@
+{
+ "platforms": {
+  "qoo10": {
+   "label": "큐텐",
+   "brands": [
+    {
+     "id": "anua",
+     "name": "아누아",
+     "url": "https://www.qoo10.jp/shop/anua",
+     "active": true
+    },
+    {
+     "id": "celimax",
+     "name": "셀리맥스",
+     "url": "https://www.qoo10.jp/shop/celimax",
+     "active": true
+    },
+    {
+     "id": "vt",
+     "name": "브이티",
+     "url": "https://www.qoo10.jp/shop/vtcosmetics",
+     "active": true
+    },
+    {
+     "id": "mediheal",
+     "name": "메디힐",
+     "url": "https://www.qoo10.jp/shop/medihealofficial",
+     "active": true
+    },
+    {
+     "id": "medicube",
+     "name": "메디큐브",
+     "url": "https://www.qoo10.jp/shop/medicube",
+     "active": true
+    }
+   ]
+  },
+  "rakuten": {
+   "label": "라쿠텐",
+   "brands": []
+  }
+ }
+}

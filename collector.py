@@ -106,7 +106,10 @@ INFO_JS = r"""
 
 
 def load_config():
-    return yaml.safe_load(Path(os.environ.get("CONFIG", ROOT / "config.yaml")).read_text(encoding="utf-8"))
+    cfg = yaml.safe_load(Path(os.environ.get("CONFIG", ROOT / "config.yaml")).read_text(encoding="utf-8"))
+    if "platforms" not in cfg:   # 브랜드 목록은 뷰어에서 고치는 docs/brands.json
+        cfg["platforms"] = json.loads((DOCS / "brands.json").read_text(encoding="utf-8"))["platforms"]
+    return cfg
 
 
 def data_path(pw):
@@ -338,6 +341,8 @@ def main():
                 continue
             for b in pc["brands"]:
                 if only and b["id"] not in only:
+                    continue
+                if not only and b.get("active") is False:
                     continue
                 cid = f"{plat}-{b['id']}-{stamp}"
                 print(f"▶ {pc['label']} / {b['name']} … ", end="", flush=True)
