@@ -116,6 +116,12 @@
      "name": "애스트라",
      "url": "https://www.qoo10.jp/shop/aestura-jp",
      "active": true
+    },
+    {
+     "id": "laneige-q",
+     "name": "라네쥬",
+     "url": "https://www.qoo10.jp/shop/laneige-q",
+     "active": true
     }
    ]
   },
