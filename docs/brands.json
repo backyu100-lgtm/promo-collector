@@ -158,6 +158,12 @@
      "name": "바닐라코",
      "url": "https://www.qoo10.jp/shop/banilaco",
      "active": true
+    },
+    {
+     "id": "numbuzin",
+     "name": "넘버즈인",
+     "url": "https://www.qoo10.jp/shop/numbuzin",
+     "active": true
     }
    ]
   },
