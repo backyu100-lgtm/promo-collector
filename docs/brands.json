@@ -38,6 +38,12 @@
      "name": "어바웃톤",
      "url": "https://www.qoo10.jp/shop/about___tone_jp",
      "active": true
+    },
+    {
+     "id": "cosnori_official",
+     "name": "코스노리",
+     "url": "https://www.qoo10.jp/shop/COSNORI_OFFICIAL",
+     "active": true
     }
    ]
   },
