@@ -122,6 +122,12 @@
      "name": "라네쥬",
      "url": "https://www.qoo10.jp/shop/laneige-q",
      "active": true
+    },
+    {
+     "id": "23yearsold_official",
+     "name": "23살",
+     "url": "https://www.qoo10.jp/shop/23yearsold_official",
+     "active": true
     }
    ]
   },
