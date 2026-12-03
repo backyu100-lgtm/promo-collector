@@ -176,6 +176,12 @@
      "name": "티핏",
      "url": "https://www.qoo10.jp/shop/tfit",
      "active": true
+    },
+    {
+     "id": "celorajp",
+     "name": "셀로라바이(나)",
+     "url": "https://m.qoo10.jp/shop/celorajp",
+     "active": true
     }
    ]
   },
