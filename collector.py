@@ -316,7 +316,8 @@ def main():
     ap.add_argument("--delete", help="삭제할 캡처 id (쉼표로 여러 개)")
     ap.add_argument("--auto", action="store_true", help="예약 실행: 오늘 이미 자동 수집했으면 건너뜀")
     ap.add_argument("--analyze", help="AI 분석 승인된 캡처 id (쉼표로 여러 개)")
-    ap.add_argument("--dismiss", help="AI 분석 반려할 캡처 id (쉼표로 여러 개)")
+    ap.add_argument("--dismiss", help="심층 분석 반려할 캡처 id (쉼표로 여러 개)")
+    ap.add_argument("--gemini", help="Gemini 기본 분석할 캡처 id (쉼표로 여러 개)")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -331,7 +332,7 @@ def main():
         delete({x.strip() for x in args.delete.split(",") if x.strip()}, data, drive)
         save_data(data, cfg, pw)
         return
-    if args.analyze or args.dismiss:
+    if args.analyze or args.dismiss or args.gemini:
         run_ai(args, data, cfg, drive)
         save_data(data, cfg, pw)
         return
@@ -437,7 +438,7 @@ def main():
     results, failed = [], []
     for job, (rec, line) in zip(jobs, outs):
         if rec and (rec.get("ai") or {}).get("status") == "pending":
-            line += " · 🤖 AI 결재 올림"
+            line += " · 🧠 심층 분석 결재 올림"
             for old in data["captures"]:   # 같은 브랜드의 더 오래된 결재는 자동으로 내림
                 if old["platform"] == rec["platform"] and old["brand"] == rec["brand"] and (old.get("ai") or {}).get("status") == "pending":
                     old["ai"] = {"status": "dismissed", "reason": "더 최근 캡처로 대체"}
@@ -447,6 +448,15 @@ def main():
             results.append(rec)
         else:
             failed.append(job["brand"]["name"])
+
+    # 새 행사·배너 교체로 결재에 오른 캡처는 Gemini로 기본 분석까지 해둠 (무료)
+    auto = [r for r in results if (r.get("ai") or {}).get("status") == "pending"]
+    if auto and aimod.has_gemini() and cfg.get("ai", {}).get("auto_gemini", True):
+        print(f"\n🤖 Gemini 기본 분석 {len(auto)}건")
+        for rec in auto:
+            files = (caps.get(rec["id"]) or {}).get("files") or []
+            imgs = [Image.open(fp).convert("RGB") for fp in files]
+            print(f"  {gemini_one(rec, imgs, cfg) if imgs else '⚠ 이미지 없음'}: {rec['brand']}")
 
     save_data(data, cfg, pw)
     if args.auto and results:
@@ -467,41 +477,70 @@ def propose(rec: dict, brand: dict, why: str) -> str | None:
     return None
 
 
+def ai_meta(c: dict, cfg: dict) -> dict:
+    names = {(k, b["id"]): b["name"] for k, p in cfg["platforms"].items() for b in p["brands"]}
+    return {"brand": names.get((c["platform"], c["brand"]), c["brand"]),
+            "platform": cfg["platforms"][c["platform"]]["label"], "date": c["date"], "title": c.get("title", ""),
+            "bands": c.get("product_bands") or regions.product_bands(c.get("links", []), c["height"], c["platform"])}
+
+
+def gemini_one(c: dict, imgs: list[Image.Image], cfg: dict) -> str:
+    """Gemini 기본 분석 1건. 결과는 c['gem']에 저장."""
+    try:
+        out = aimod.basic(imgs, ai_meta(c, cfg), cfg, ROOT)
+        c["gem"] = {"status": "done", "at": dt.datetime.now(KST).isoformat(timespec="minutes"), **out}
+        return "🤖 Gemini 기본 분석 완료"
+    except Exception as e:
+        c["gem"] = {"status": "error", "error": (str(e).splitlines() or ["오류"])[0][:200]}
+        return f"⚠ Gemini 분석 실패: {c['gem']['error']}"
+
+
 def run_ai(args, data: dict, cfg: dict, drive) -> None:
-    ids = lambda v: {x.strip() for x in (v or "").split(",") if x.strip()}
+    ids = lambda v: [x.strip() for x in (v or "").split(",") if x.strip()]
     by_id = {c["id"]: c for c in data["captures"]}
+    label = lambda c: f"{ai_meta(c, cfg)['brand']} {c['date']} {c['time']}"
     for cid in ids(args.dismiss):
         if cid in by_id:
             by_id[cid]["ai"] = {**(by_id[cid].get("ai") or {}), "status": "dismissed", "reason": "반려"}
-            print(f"✋ 반려: {cid}")
+            print(f"✋ 심층 분석 반려: {cid}")
+    top = cfg.get("ai", {}).get("top_px", 0)
+
+    # Gemini 기본 분석 (무료)
+    for cid in ids(args.gemini):
+        c = by_id.get(cid)
+        if not c:
+            continue
+        if not aimod.has_gemini():
+            c["gem"] = {"status": "error", "error": "GEMINI_API_KEY 없음"}
+            print("⚠ GEMINI_API_KEY가 없어서 기본 분석을 못 했어요")
+            continue
+        imgs = load_tiles(c, drive, top)
+        print(f"{gemini_one(c, imgs, cfg) if imgs else '⚠ 캡처 이미지를 불러오지 못함'}: {label(c)}")
+
+    # Claude 심층 분석 (유료)
     todo = [by_id[c] for c in ids(args.analyze) if c in by_id]
     if not todo:
         return
-    if not aimod.available():
-        print("⚠ ANTHROPIC_API_KEY가 없어서 분석하지 못했어요")
+    if not aimod.has_claude():
+        print("⚠ ANTHROPIC_API_KEY가 없어서 심층 분석을 못 했어요")
         for c in todo:
             c["ai"] = {**(c.get("ai") or {}), "status": "error", "error": "ANTHROPIC_API_KEY 없음"}
         return
-    names = {(k, b["id"]): b["name"] for k, p in cfg["platforms"].items() for b in p["brands"]}
-    total_in = total_out = 0
+    tin = tout = 0
     for c in todo:
-        label = f"{names.get((c['platform'], c['brand']), c['brand'])} {c['date']} {c['time']}"
         try:
-            imgs = load_tiles(c, drive, cfg.get("ai", {}).get("top_px", 0))
+            imgs = load_tiles(c, drive, top)
             if not imgs:
                 raise RuntimeError("캡처 이미지를 불러오지 못함")
-            out = aimod.analyze(imgs, {"brand": names.get((c["platform"], c["brand"]), c["brand"]),
-                                       "platform": cfg["platforms"][c["platform"]]["label"],
-                                       "date": c["date"], "title": c.get("title", ""),
-                                       "bands": c.get("product_bands") or regions.product_bands(c.get("links", []), c["height"], c["platform"])},
-                                      cfg, ROOT)
+            g = c.get("gem") or {}
+            out = aimod.deep(imgs, ai_meta(c, cfg), cfg, ROOT, g.get("result") if g.get("status") == "done" else None)
             c["ai"] = {**(c.get("ai") or {}), "status": "done", "at": dt.datetime.now(KST).isoformat(timespec="minutes"), **out}
-            total_in += out["tokens"]["in"]; total_out += out["tokens"]["out"]
-            print(f"🤖 분석 완료: {label} (토큰 {out['tokens']['in']}+{out['tokens']['out']})")
+            tin += out["tokens"]["in"]; tout += out["tokens"]["out"]
+            print(f"🧠 Claude 심층 분석 완료: {label(c)} (토큰 {out['tokens']['in']}+{out['tokens']['out']})")
         except Exception as e:
             c["ai"] = {**(c.get("ai") or {}), "status": "error", "error": (str(e).splitlines() or ["오류"])[0][:200]}
-            print(f"⚠ 분석 실패: {label} — {c['ai']['error']}")
-    print(f"사용 토큰 합계: 입력 {total_in} · 출력 {total_out}")
+            print(f"⚠ 심층 분석 실패: {label(c)} — {c['ai']['error']}")
+    print(f"Claude 사용 토큰 합계: 입력 {tin} · 출력 {tout}")
 
 
 def capture_worker(jobs: list[dict], cc: dict, tmpdir: str) -> list[dict]:

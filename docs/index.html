@@ -201,7 +201,8 @@ function thumb(c) { return c.thumb ? `style="background-image:url('${esc(c.thumb
 function card(c, link, title, sub, nodim, extra, body) {
   const st = (c.ai || {}).status;
   const same = (c.same_as ? `<span class="tag g">변화 없음</span>` : "") +
-    (st === "done" ? `<span class="tag" title="AI 분석 있음">🤖 분석</span>` : st === "pending" ? `<span class="tag g">🤖 결재 대기</span>` : "");
+    ((c.gem || {}).status === "done" ? `<span class="tag" title="Gemini 기본 분석 있음">🤖 기본</span>` : "") +
+    (st === "done" ? `<span class="tag" title="Claude 심층 분석 있음">🧠 심층</span>` : st === "pending" ? `<span class="tag g">🧠 결재 대기</span>` : "");
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
   return `<a class="card ${c.same_as && !nodim ? "dim" : ""} ${SEL.ids.has(c.id) ? "picked" : ""}" data-id="${esc(c.id)}" href="${link}"><span class="ck">✓</span>${extra || ""}<div class="th" ${thumb(c)}></div>
     <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div>${body || `<div>${promo}${same}</div>`}</div></a>`;
@@ -468,34 +469,37 @@ function withDependents(ids) {
   for (const c of D.captures) if (c.same_as && out.has(c.same_as)) out.add(c.id);
   return out;
 }
-/* ── 🤖 AI 결재 ── */
-const AI_COST = 70;   // 캡처 1건 예상 비용(원, Sonnet·상품 목록 제외 기준 대략)
+/* ── 🤖 AI 분석: Gemini 기본(무료) + Claude 심층(유료, 결재) ── */
+const AI_COST = 70;   // Claude 심층 분석 1건 예상 비용(원, 대략)
 function aiLocal() { try { return JSON.parse(ls.get("pcAi") || "{}"); } catch (e) { return {}; } }
-function aiState(c) {
-  const loc = aiLocal()[c.id];
-  const st = (c.ai || {}).status;
-  if (loc && st !== "done" && st !== "error" && Date.now() - loc.t < 30 * 60e3) return loc.k;   // 방금 승인·반려한 것
+function stateOf(c, eng) {   // eng: "ai"(Claude 심층) | "gem"(Gemini 기본)
+  const loc = aiLocal()[c.id + "|" + eng];
+  const st = (c[eng] || {}).status;
+  if (loc && st !== "done" && st !== "error" && Date.now() - loc.t < 30 * 60e3) return loc.k;
+  if (loc && st === "done" && loc.k === "analyzing" && (c[eng].at || "") < new Date(loc.t + 9 * 3600e3).toISOString().slice(0, 16)) return "analyzing"; // 다시 분석 중
   return st || "";
 }
+const aiState = c => stateOf(c, "ai");
 function pendings() { return D.captures.filter(c => aiState(c) === "pending"); }
 function aiBadge() {
   const n = pendings().length;
   $("#aiBtn").innerHTML = "🤖 결재함" + (n ? `<span class="badge">${n}</span>` : "");
 }
-async function aiDecide(approve, dismiss) {
-  if (!approve.length && !dismiss.length) { toast("고른 캡처가 없어요"); return false; }
-  if (approve.length && !confirm(`${approve.length}건을 Claude로 분석할까요?\n예상 비용 약 ${(approve.length * AI_COST).toLocaleString()}원` +
+async function aiDecide(approve, dismiss, gem = []) {
+  if (!approve.length && !dismiss.length && !gem.length) { toast("고른 캡처가 없어요"); return false; }
+  if (approve.length && !confirm(`${approve.length}건을 Claude로 심층 분석할까요?\n예상 비용 약 ${(approve.length * AI_COST).toLocaleString()}원` +
       (dismiss.length ? `\n(반려 ${dismiss.length}건)` : ""))) return false;
   try {
     await gh("actions/workflows/collect.yml/dispatches", {method: "POST",
-      body: JSON.stringify({ref: "main", inputs: {analyze: approve.join(","), dismiss: dismiss.join(",")}})});
+      body: JSON.stringify({ref: "main", inputs: {analyze: approve.join(","), dismiss: dismiss.join(","), gemini: gem.join(",")}})});
   } catch (e) { return false; }
   const loc = aiLocal(), t = Date.now();
-  approve.forEach(id => loc[id] = {k: "analyzing", t});
-  dismiss.forEach(id => loc[id] = {k: "dismissed", t});
+  approve.forEach(id => loc[id + "|ai"] = {k: "analyzing", t});
+  dismiss.forEach(id => loc[id + "|ai"] = {k: "dismissed", t});
+  gem.forEach(id => loc[id + "|gem"] = {k: "analyzing", t});
   ls.set("pcAi", JSON.stringify(loc));
-  toast(approve.length ? `승인했어요. 2~3분 뒤 새로고침하면 분석 결과가 보여요.` : "반려했어요.", 6000);
-  if (approve.length) watchRun(t);
+  toast(approve.length || gem.length ? "분석을 시작했어요. 2~3분 뒤 새로고침하면 결과가 보여요." : "반려했어요.", 6000);
+  if (approve.length || gem.length) { RUN_LABEL = "AI 분석"; watchRun(t); }
   aiBadge();
   return true;
 }
@@ -503,66 +507,101 @@ function openInbox() {
   const list = pendings();
   const done = D.captures.filter(c => (c.ai || {}).status === "done").sort((a, b) => ((b.ai.at || "") > (a.ai.at || "") ? 1 : -1)).slice(0, 8);
   $("#modal").innerHTML = `<div class="box" style="max-width:720px">
-    <div style="display:flex;align-items:center"><div style="font-weight:600;font-size:15px">🤖 AI 분석 결재함</div><span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button></div>
-    <p style="margin-top:8px">수집기가 분석할 만한 캡처만 골라 올렸어요. 승인한 것만 Claude가 분석해요 (1건 약 ${AI_COST}원).<br>
-      올리는 기준: 즐겨찾기 브랜드의 배너·행사가 바뀌었을 때, 다른 브랜드는 새 행사가 시작됐을 때.</p>
+    <div style="display:flex;align-items:center"><div style="font-weight:600;font-size:15px">🧠 심층 분석 결재함</div><span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button></div>
+    <p style="margin-top:8px">새 행사가 시작됐거나 즐겨찾기 브랜드의 배너가 바뀐 캡처예요. Gemini 기본 분석(무료)은 이미 해뒀고,
+      승인하면 Claude가 심층 분석해요 (1건 약 ${AI_COST}원).</p>
     ${list.length ? `
-      <label style="font-size:13px;display:flex;gap:6px;align-items:center;margin:10px 0 2px"><input type="checkbox" checked onchange="document.querySelectorAll('.ichk').forEach(x=>x.checked=this.checked)" style="width:auto;margin:0">전체 선택</label>
+      <label style="font-size:13px;display:flex;gap:6px;align-items:center;margin:10px 0 2px"><input type="checkbox" onchange="document.querySelectorAll('.ichk').forEach(x=>x.checked=this.checked)" style="width:auto;margin:0">전체 선택</label>
       ${list.map(c => `<div class="irow">
-        <input type="checkbox" class="ichk" value="${esc(c.id)}" checked style="width:auto;margin:0">
+        <input type="checkbox" class="ichk" value="${esc(c.id)}" style="width:auto;margin:0">
         ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}
-        <div style="flex:1;min-width:0"><b>${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)} ${c.time}</span>
-          <div style="font-size:12px;color:var(--sub)">${esc((c.ai || {}).reason || "")}</div></div>
-        <a class="btn" href="${href(c.platform, "brand", bname(c), c.id)}" onclick="closeModal()">보기</a>
+        <div style="flex:1;min-width:0"><b>${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)} ${c.time} · ${esc((c.ai || {}).reason || "")}</span>
+          <div style="font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${(c.gem || {}).status === "done" ? "🤖 " + esc((c.gem.result || {}).summary || "") : "Gemini 기본 분석 없음"}</div></div>
+        <a class="btn" href="${href(c.platform, "new", "recent", c.id)}" onclick="closeModal()">보기</a>
       </div>`).join("")}
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button class="btn danger" onclick="inboxGo(false)">선택 반려</button>
-        <button class="btn on" onclick="inboxGo(true)">선택 승인 → 분석</button>
+        <button class="btn on" onclick="inboxGo(true)">선택 승인 → 심층 분석</button>
       </div>` : `<div class="empty" style="padding:24px">결재 대기 중인 캡처가 없어요</div>`}
-    ${done.length ? `<h3 style="margin:22px 0 4px">최근 분석</h3>` + done.map(c => `<div class="irow">
+    ${done.length ? `<h3 style="margin:22px 0 4px">최근 심층 분석</h3>` + done.map(c => `<div class="irow">
         ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}
         <div style="flex:1;min-width:0"><b>${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)}</span>
           <div style="font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((c.ai.result || {}).summary || "")}</div></div>
-        <a class="btn" href="${href(c.platform, "brand", bname(c), c.id)}" onclick="closeModal()">보기</a></div>`).join("") : ""}
+        <a class="btn" href="${href(c.platform, "new", "recent", c.id)}" onclick="closeModal()">보기</a></div>`).join("") : ""}
   </div>`;
   $("#modal").hidden = false;
 }
 async function inboxGo(approve) {
   const ids = [...document.querySelectorAll(".ichk:checked")].map(x => x.value);
+  if (!ids.length) { toast("결재할 캡처를 고르세요"); return; }
   if (await aiDecide(approve ? ids : [], approve ? [] : ids)) { closeModal(); render(); }
 }
 function aiList(v) { return (Array.isArray(v) ? v : v ? [v] : []).map(x => `<li>${esc(x)}</li>`).join(""); }
+const when = a => esc((a.at || "").replace("T", " ").slice(0, 16)) + (a.scope ? " · " + esc(a.scope) : "");
+function basicHTML(R) {
+  const O = R.overview || {}, B = R.banner || {}, E = R.evaluation || {};
+  return `<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
+    ${Object.keys(O).length ? `<h4>프로모션 개요</h4><table>${Object.entries(O).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
+    ${B["메인 카피"] || B["소구 포인트"] ? `<h4>배너 분석</h4>
+      <div>${(B["메인 카피"] || []).map(x => `<span class="jp">${esc(x)}</span>`).join(" ")}</div>
+      <div style="margin-top:6px">${(B["소구 포인트"] || []).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+      ${B["디자인"] ? `<div style="margin-top:6px;color:var(--sub)">${esc(B["디자인"])}</div>` : ""}` : ""}
+    ${E["잘한 점"] || E["아쉬운 점"] ? `<h4>평가</h4><div class="cols" style="gap:20px">
+      <div class="col"><b>👍 잘한 점</b><ul>${aiList(E["잘한 점"])}</ul></div>
+      <div class="col"><b>🤔 아쉬운 점</b><ul>${aiList(E["아쉬운 점"])}</ul></div></div>` : ""}
+    ${(R.apply || []).length ? `<h4>셀로라바이 적용점</h4><div class="aiapply">${R.apply.map(x => `<div>
+      <b>${esc(x["제안"] || "")}</b><div style="color:var(--sub);margin:4px 0">${esc(x["이유"] || "")}</div>
+      <span class="tag g">난이도 ${esc(x["난이도"] || "-")}</span><span class="tag g">비용 ${esc(x["비용"] || "-")}</span></div>`).join("")}</div>` : ""}`;
+}
+function deepHTML(R) {
+  if (R.overview) return basicHTML(R);   // 예전 형식
+  const H = R["혜택 설계"] || {};
+  return `<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
+    ${R["전략 해석"] ? `<h4>전략 해석</h4><div>${esc(R["전략 해석"])}</div>` : ""}
+    ${Object.keys(H).length ? `<h4>혜택 설계</h4><table>${Object.entries(H).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
+    ${(R["카피 해부"] || []).length ? `<h4>카피 해부</h4><table>${R["카피 해부"].map(x => `<tr><td style="width:auto;white-space:normal"><span class="jp">${esc(x["카피"] || "")}</span></td>
+      <td><span class="tag">${esc(x["역할"] || "")}</span> ${esc(x["왜 먹히는지"] || "")}</td></tr>`).join("")}</table>` : ""}
+    ${R["페이지 동선"] ? `<h4>페이지 동선</h4><div>${esc(R["페이지 동선"])}</div>` : ""}
+    ${(R["셀로라바이 실행안"] || []).length ? `<h4>셀로라바이 실행안</h4><div class="aiapply" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${R["셀로라바이 실행안"].map(x => `<div>
+      <b style="font-size:14px">${esc(x["제목"] || "")}</b>
+      <div style="margin:6px 0">${esc(x["무엇을"] || "")}</div>
+      ${x["일본어 카피 예시"] ? `<div style="margin:6px 0"><span class="jp">${esc(x["일본어 카피 예시"])}</span></div>` : ""}
+      ${x["배너 구성"] ? `<div style="color:var(--sub);margin:4px 0">🖼 ${esc(x["배너 구성"])}</div>` : ""}
+      ${x["필요한 것"] ? `<div style="color:var(--sub);margin:4px 0">🧰 ${esc(x["필요한 것"])}</div>` : ""}
+      ${x["예상 효과"] ? `<div style="color:var(--sub);margin:4px 0">📈 ${esc(x["예상 효과"])}</div>` : ""}
+      <span class="tag g">난이도 ${esc(x["난이도"] || "-")}</span><span class="tag g">비용 ${esc(x["비용"] || "-")}</span></div>`).join("")}</div>` : ""}
+    ${(R["주의점"] || []).length ? `<h4>⚠ 주의점</h4><ul>${aiList(R["주의점"])}</ul>` : ""}`;
+}
 function aiPanel(c) {
-  const st = aiState(c), a = c.ai || {};
-  if (st === "done" && a.result) {
-    const R = a.result, O = R.overview || {}, B = R.banner || {}, E = R.evaluation || {};
-    return `<details class="aibox" open><summary>🤖 AI 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· ${esc((a.at || "").replace("T", " ").slice(0, 16))}${a.scope ? " · " + esc(a.scope) : ""}</span></summary>
-      <p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
-      ${Object.keys(O).length ? `<h4>프로모션 개요</h4><table>${Object.entries(O).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
-      ${B["메인 카피"] || B["소구 포인트"] ? `<h4>배너 분석</h4>
-        <div>${(B["메인 카피"] || []).map(x => `<span class="jp">${esc(x)}</span>`).join(" ")}</div>
-        <div style="margin-top:6px">${(B["소구 포인트"] || []).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
-        ${B["디자인"] ? `<div style="margin-top:6px;color:var(--sub)">${esc(B["디자인"])}</div>` : ""}` : ""}
-      ${E["잘한 점"] || E["아쉬운 점"] ? `<h4>평가</h4><div class="cols" style="gap:20px">
-        <div class="col"><b>👍 잘한 점</b><ul>${aiList(E["잘한 점"])}</ul></div>
-        <div class="col"><b>🤔 아쉬운 점</b><ul>${aiList(E["아쉬운 점"])}</ul></div></div>` : ""}
-      ${(R.apply || []).length ? `<h4>셀로라바이 적용점</h4><div class="aiapply">${R.apply.map(x => `<div>
-        <b>${esc(x["제안"] || "")}</b><div style="color:var(--sub);margin:4px 0">${esc(x["이유"] || "")}</div>
-        <span class="tag g">난이도 ${esc(x["난이도"] || "-")}</span><span class="tag g">비용 ${esc(x["비용"] || "-")}</span></div>`).join("")}</div>` : ""}
-      <div style="text-align:right;margin-top:10px"><button class="btn" onclick="aiOne('${esc(c.id)}',true)">다시 분석 (약 ${AI_COST}원)</button></div>
-    </details>`;
-  }
-  if (st === "analyzing") return `<div class="aibox">🤖 분석 중이에요. 2~3분 뒤 새로고침하면 결과가 보여요.</div>`;
-  if (st === "pending") return `<div class="aibox" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <span>🤖 <b>AI 분석 결재 대기</b> <span style="color:var(--sub)">· ${esc(a.reason || "")}</span></span><span style="flex:1"></span>
+  const gs = stateOf(c, "gem"), g = c.gem || {};
+  const ds = aiState(c), a = c.ai || {};
+  let basicBox;
+  if (gs === "done" && g.result) basicBox = `<details class="aibox" open><summary>🤖 기본 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· Gemini · ${when(g)}</span></summary>
+      ${basicHTML(g.result)}
+      <div style="text-align:right;margin-top:10px"><button class="btn" onclick="gemOne('${esc(c.id)}')">기본 분석 다시 (무료)</button></div></details>`;
+  else if (gs === "analyzing") basicBox = `<div class="aibox">🤖 Gemini가 기본 분석 중이에요. 2~3분 뒤 새로고침하세요.</div>`;
+  else basicBox = `<div class="aibox" style="display:flex;align-items:center;gap:10px">
+      <span style="color:var(--sub)">${gs === "error" ? "⚠ 기본 분석 실패: " + esc(g.error || "") : "🤖 아직 기본 분석이 없어요."}</span><span style="flex:1"></span>
+      <button class="btn" onclick="gemOne('${esc(c.id)}')">기본 분석 (무료 · Gemini)</button></div>`;
+  let deepBox;
+  if (ds === "done" && a.result) deepBox = `<details class="aibox" open style="border-color:#e9c5d3"><summary>🧠 심층 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· Claude · ${when(a)}</span></summary>
+      ${deepHTML(a.result)}
+      <div style="text-align:right;margin-top:10px"><button class="btn" onclick="aiOne('${esc(c.id)}',true)">심층 분석 다시 (약 ${AI_COST}원)</button></div></details>`;
+  else if (ds === "analyzing") deepBox = `<div class="aibox">🧠 Claude가 심층 분석 중이에요. 2~3분 뒤 새로고침하세요.</div>`;
+  else if (ds === "pending") deepBox = `<div class="aibox" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span>🧠 <b>심층 분석 결재 대기</b> <span style="color:var(--sub)">· ${esc(a.reason || "")}</span></span><span style="flex:1"></span>
       <button class="btn danger" onclick="aiOne('${esc(c.id)}',false)">반려</button>
-      <button class="btn on" onclick="aiOne('${esc(c.id)}',true)">승인 → 분석 (약 ${AI_COST}원)</button></div>`;
-  return `<div class="aibox" style="display:flex;align-items:center;gap:10px">
-      <span style="color:var(--sub)">${st === "error" ? "⚠ 지난 분석이 실패했어요: " + esc(a.error || "") : "🤖 이 캡처는 아직 AI 분석이 없어요."}</span><span style="flex:1"></span>
-      <button class="btn" onclick="aiOne('${esc(c.id)}',true)">AI 분석 요청 (약 ${AI_COST}원)</button></div>`;
+      <button class="btn on" onclick="aiOne('${esc(c.id)}',true)">승인 → 심층 분석 (약 ${AI_COST}원)</button></div>`;
+  else deepBox = `<div class="aibox" style="display:flex;align-items:center;gap:10px">
+      <span style="color:var(--sub)">${ds === "error" ? "⚠ 심층 분석 실패: " + esc(a.error || "") : "🧠 더 깊게 보고 싶으면 Claude 심층 분석을 요청하세요 (전략 해석·카피 해부·실행안)."}</span><span style="flex:1"></span>
+      <button class="btn" onclick="aiOne('${esc(c.id)}',true)">심층 분석 요청 (약 ${AI_COST}원)</button></div>`;
+  return basicBox + deepBox;
 }
 async function aiOne(id, approve) {
   if (await aiDecide(approve ? [id] : [], approve ? [] : [id])) { const y = scrollY; render(); scrollTo(0, y); }
+}
+async function gemOne(id) {
+  if (await aiDecide([], [], [id])) { const y = scrollY; render(); scrollTo(0, y); }
 }
 
 function applyPending() {

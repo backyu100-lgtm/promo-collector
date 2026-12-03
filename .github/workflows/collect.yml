@@ -22,7 +22,11 @@ on:
         required: false
         default: ""
       dismiss:
-        description: "AI 분석 반려한 캡처 id (뷰어 결재함이 자동으로 채움)"
+        description: "심층 분석 반려한 캡처 id (뷰어 결재함이 자동으로 채움)"
+        required: false
+        default: ""
+      gemini:
+        description: "Gemini 기본 분석할 캡처 id (뷰어 버튼이 자동으로 채움)"
         required: false
         default: ""
 
@@ -50,7 +54,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
       - name: 설치
         env:
-          SKIP_BROWSER: ${{ inputs.delete }}${{ inputs.analyze }}${{ inputs.dismiss }}
+          SKIP_BROWSER: ${{ inputs.delete }}${{ inputs.analyze }}${{ inputs.dismiss }}${{ inputs.gemini }}
         run: |
           pip install -q -r requirements.txt
           if [ -z "$SKIP_BROWSER" ]; then python -m playwright install --with-deps chromium; fi
@@ -61,15 +65,17 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           IN_DELETE: ${{ inputs.delete }}
           IN_ONLY: ${{ inputs.only }}
           IN_ANALYZE: ${{ inputs.analyze }}
           IN_DISMISS: ${{ inputs.dismiss }}
+          IN_GEMINI: ${{ inputs.gemini }}
         run: |
           if [ -n "$IN_DELETE" ]; then
             python collector.py --delete "$IN_DELETE"
-          elif [ -n "$IN_ANALYZE$IN_DISMISS" ]; then
-            python collector.py --analyze "$IN_ANALYZE" --dismiss "$IN_DISMISS"
+          elif [ -n "$IN_ANALYZE$IN_DISMISS$IN_GEMINI" ]; then
+            python collector.py --analyze "$IN_ANALYZE" --dismiss "$IN_DISMISS" --gemini "$IN_GEMINI"
           elif [ -n "$IN_ONLY" ]; then
             python collector.py --only "$IN_ONLY"
           elif [ "${{ github.event_name }}" = "schedule" ]; then
@@ -81,7 +87,7 @@ jobs:
         if: always()
         env:
           IN_DELETE: ${{ inputs.delete }}
-          IN_AI: ${{ inputs.analyze }}${{ inputs.dismiss }}
+          IN_AI: ${{ inputs.analyze }}${{ inputs.dismiss }}${{ inputs.gemini }}
         run: |
           git config user.name "promo-collector-bot"
           git config user.email "actions@users.noreply.github.com"

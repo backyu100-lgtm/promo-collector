@@ -29,10 +29,14 @@ capture:
   top_sensitivity: 0.001 # 상단 비교 민감도: 띠 하나에서 0.1% 이상 픽셀이 달라지면 '바뀜' (작을수록 예민)
   unchanged_ratio: 0.95
 
-# AI 분석 (Claude) — 결재함에서 승인한 캡처만 분석해요
+# AI 분석
+#  - 기본 분석: Gemini (무료) — 새 행사·배너 교체가 잡힌 캡처는 수집 때 자동으로, 나머지는 버튼으로
+#  - 심층 분석: Claude (유료) — 결재함에서 승인하거나 버튼으로 요청한 것만
 ai:
+  gemini_model: gemini-flash-latest
+  auto_gemini: true
   model: claude-sonnet-5-5
   top_px: 0              # 0 = 캡처된 페이지 전체에서 분석 (상품 목록 제외 시 1건 약 60~80원). 숫자를 넣으면 맨 위 그만큼만
   exclude_products: true # 상품 목록(상품 카드가 줄지어 있는 부분)은 빼고 배너·기획 영역만 분석
-  max_tokens: 3000
+  max_tokens: 4000
   context_file: ai_context.md   # 셀로라바이 기준 (분석할 때 함께 전달)

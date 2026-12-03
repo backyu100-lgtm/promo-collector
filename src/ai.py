@@ -1,4 +1,9 @@
-"""Claude로 캡처 상단(배너 구역)을 분석 — 결재함에서 승인된 것만 실행된다."""
+"""캡처 AI 분석.
+
+- 기본 분석: Gemini (무료) — 새 행사·배너 교체가 잡히면 수집 때 자동으로, 또는 버튼으로
+- 심층 분석: Claude (유료) — 결재함에서 승인하거나 버튼으로 요청한 것만
+상품 목록(상품 카드가 줄지어 있는 부분)은 빼고 배너·기획 영역만 이어 붙여 보낸다.
+"""
 from __future__ import annotations
 
 import base64
@@ -6,25 +11,28 @@ import io
 import json
 import os
 import re
-from pathlib import Path
+import time
 
+import requests
 from PIL import Image, ImageDraw
 
 from . import regions
 
-PROMPT = """당신은 일본 Qoo10·라쿠텐 뷰티 시장을 잘 아는 한국인 이커머스 MD입니다.
+COMMON = """당신은 일본 Qoo10·라쿠텐 뷰티 시장을 잘 아는 한국인 이커머스 MD입니다.
 첨부한 이미지는 경쟁 브랜드「{brand}」의 {platform} 샵 페이지를 위에서부터 순서대로 자른 캡처입니다 (수집일 {date}, {scope}).
-상품 목록(상품 카드가 줄지어 있는 부분)은 빼고 배너·기획세트·쿠폰 안내 같은 프로모션 영역만 잘라 보냈습니다. 이 흐름을 보고 판단하세요.
 페이지 제목: {title}
+상품 목록(상품 카드가 줄지어 있는 부분)은 빼고 배너·기획세트·쿠폰 안내 같은 프로모션 영역만 잘라 보냈습니다.
 맨 위에는 {platform} 사이트 공통 배너가 있을 수 있으니, 브랜드 자체 프로모션과 구분해서 보세요.
 
 아래는 우리 브랜드(셀로라바이)의 상황입니다. 적용점은 이 상황에 맞춰 현실적으로 제안하세요.
 ---
 {context}
 ---
+반드시 JSON만 출력하세요(설명 문장·코드블록 표시 없이). 값은 한국어로 쓰되 배너의 일본어 카피는 원문 그대로 인용하세요.
+이미지에서 확인되지 않는 내용은 지어내지 말고 "확인 안 됨"이라고 쓰세요.
+"""
 
-반드시 아래 JSON 형식으로만 답하세요. 설명 문장이나 코드블록 표시 없이 JSON만 출력합니다.
-모든 값은 한국어로 쓰되, 배너에 적힌 일본어 카피는 원문 그대로 인용하세요. 이미지에서 확인되지 않는 내용은 지어내지 말고 "확인 안 됨"이라고 쓰세요.
+BASIC = COMMON + """
 {{
   "summary": "이 브랜드가 지금 하는 프로모션을 2~3문장으로",
   "overview": {{
@@ -33,43 +41,51 @@ PROMPT = """당신은 일본 Qoo10·라쿠텐 뷰티 시장을 잘 아는 한국
     "할인·쿠폰": "할인율, 쿠폰 금액·조건",
     "사은품·특전": "증정품, 구매 금액별 혜택 등",
     "대표 상품": "가장 밀고 있는 상품",
-    "페이지 구성": "위에서 아래로 어떤 순서로 무엇을 보여주는지 (예: 메인 배너 → 쿠폰 → 기획세트 → 랭킹 상품)"
+    "페이지 구성": "위에서 아래로 무엇을 어떤 순서로 보여주는지"
   }},
   "banner": {{
-    "메인 카피": ["배너의 핵심 일본어 카피 원문 1~3개"],
-    "소구 포인트": ["가격 / 성분 / 랭킹·수상 / 한정 / 인플루언서 / 계절감 등 무엇으로 설득하는지"],
+    "메인 카피": ["핵심 일본어 카피 원문 1~3개"],
+    "소구 포인트": ["가격 / 성분 / 랭킹·수상 / 한정 / 인플루언서 / 계절감 등"],
     "디자인": "색감·구성·톤을 한두 문장으로"
   }},
-  "evaluation": {{
-    "잘한 점": ["구체적으로 2~3개"],
-    "아쉬운 점": ["구체적으로 1~2개"]
-  }},
-  "apply": [
-    {{"제안": "셀로라바이가 해볼 만한 것", "이유": "왜 우리에게 맞는지", "난이도": "쉬움/보통/어려움", "비용": "낮음/보통/높음"}}
-  ]
+  "evaluation": {{"잘한 점": ["2~3개"], "아쉬운 점": ["1~2개"]}},
+  "apply": [{{"제안": "셀로라바이가 해볼 만한 것", "이유": "왜 우리에게 맞는지", "난이도": "쉬움/보통/어려움", "비용": "낮음/보통/높음"}}]
 }}
-apply는 2~3개만, 실제로 바로 해볼 수 있는 것 위주로 쓰세요."""
+apply는 2~3개만."""
+
+DEEP = COMMON + """
+이번에는 심층 분석입니다. 겉으로 보이는 정리를 넘어서, 이 프로모션이 왜 이렇게 짜였는지 의도를 읽고
+셀로라바이가 다음 행사에서 바로 실행할 수 있는 수준까지 구체적으로 제안하세요.
+{basic}
+{{
+  "summary": "핵심 결론 3문장",
+  "전략 해석": "이 프로모션이 노리는 목표(신규 유입·객단가·재구매·재고 소진·랭킹 등)와 그렇게 본 근거",
+  "혜택 설계": {{
+    "구조": "할인·쿠폰·사은품·세트가 어떻게 맞물려 있는지",
+    "고객 체감": "고객이 느끼는 실질 혜택",
+    "브랜드 부담 추정": "브랜드가 감수하는 비용·마진 부담을 추정 (근거와 함께)"
+  }},
+  "카피 해부": [{{"카피": "일본어 원문", "역할": "후킹/신뢰/긴급성/가치 설명 등", "왜 먹히는지": "설명"}}],
+  "페이지 동선": "위에서 아래로의 흐름과 각 구간의 의도",
+  "셀로라바이 실행안": [{{
+    "제목": "짧게",
+    "무엇을": "구체적으로 무엇을 하는지",
+    "일본어 카피 예시": "실제로 배너에 쓸 수 있는 일본어 카피 1~2줄",
+    "배너 구성": "배너에 무엇을 어떤 순서로 넣을지",
+    "필요한 것": "준비물·리소스",
+    "예상 효과": "기대 효과",
+    "난이도": "쉬움/보통/어려움",
+    "비용": "낮음/보통/높음"
+  }}],
+  "주의점": ["따라 할 때 조심할 점 1~3개"]
+}}
+카피 해부는 2~4개, 실행안은 2~3개."""
 
 
-def _img_block(im: Image.Image) -> dict:
+def _jpeg(im: Image.Image) -> bytes:
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=85)
-    return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                         "data": base64.b64encode(buf.getvalue()).decode()}}
-
-
-def split_top(imgs: list[Image.Image], top_px: int, piece: int = 2000) -> list[Image.Image]:
-    """상단 top_px 영역을 piece 높이 조각으로 다시 나눔 (Claude 이미지 크기에 맞게)."""
-    total = sum(im.height for im in imgs)
-    h = min(top_px, total)
-    canvas = Image.new("RGB", (imgs[0].width, h), "white")
-    y = 0
-    for im in imgs:
-        if y >= h:
-            break
-        canvas.paste(im, (0, y))
-        y += im.height
-    return [canvas.crop((0, t, canvas.width, min(t + piece, h))) for t in range(0, h, piece)]
+    return buf.getvalue()
 
 
 def banner_pieces(imgs: list[Image.Image], keep: list[tuple[int, int]], piece: int = 2000) -> list[Image.Image]:
@@ -87,8 +103,7 @@ def banner_pieces(imgs: list[Image.Image], keep: list[tuple[int, int]], piece: i
     y = 0
     for i, p in enumerate(parts):
         if i:
-            d = ImageDraw.Draw(canvas)
-            d.rectangle([0, y, full.width, y + sep - 1], fill=(150, 150, 150))
+            ImageDraw.Draw(canvas).rectangle([0, y, full.width, y + sep - 1], fill=(150, 150, 150))
             y += sep
         canvas.paste(p, (0, y))
         y += p.height
@@ -98,42 +113,81 @@ def banner_pieces(imgs: list[Image.Image], keep: list[tuple[int, int]], piece: i
     return [canvas.crop((0, a, canvas.width, b)) for a, b in zip(cuts, cuts[1:])]
 
 
-def analyze(imgs: list[Image.Image], meta: dict, cfg: dict, root: Path) -> dict:
-    import anthropic
-
+def _prepare(imgs, meta, cfg, root):
     ac = cfg.get("ai", {})
     ctx_path = root / ac.get("context_file", "ai_context.md")
     context = ctx_path.read_text(encoding="utf-8") if ctx_path.exists() else "(정보 없음)"
-    context = "\n".join(l for l in context.splitlines() if not l.startswith("#"))
+    context = "\n".join(l for l in context.splitlines() if not l.startswith("#")).strip()
     total = sum(im.height for im in imgs)
     top = min(ac.get("top_px", 0) or total, total)   # 0 = 캡처된 페이지 전체
     keep = [(0, top)]
-    bands = meta.pop("bands", None) or []
+    bands = meta.get("bands") or []
     if ac.get("exclude_products", True) and bands:
         keep = [(a, min(b, top)) for a, b in regions.keep_regions(total, bands) if a < top]
     pieces = banner_pieces(imgs, keep)
     kept = sum(b - a for a, b in keep)
     scope = (f"상품 목록을 뺀 배너 영역 {kept:,}px, 원래 페이지 {total:,}px" if kept < top
              else f"페이지 {'전체 ' if top >= total else '맨 위 '}{top:,}px")
-    if kept < top:
-        scope += ". 회색 가로선은 상품 목록을 잘라낸 자리"
-    text = PROMPT.format(context=context.strip(), scope=scope, **meta)
-    client = anthropic.Anthropic()
-    resp = client.messages.create(
-        model=ac.get("model", "claude-sonnet-5-5"),
-        max_tokens=ac.get("max_tokens", 3000),
-        messages=[{"role": "user", "content": [_img_block(p) for p in pieces] + [{"type": "text", "text": text}]}],
-    )
-    raw = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
-    raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.M).strip()
+    note = scope + (". 회색 가로선은 상품 목록을 잘라낸 자리" if kept < top else "")
+    fields = {k: meta.get(k, "") for k in ("brand", "platform", "date", "title")}
+    return pieces, scope, note, context, fields
+
+
+def _parse(raw: str) -> dict:
+    raw = re.sub(r"^```(?:json)?|```$", "", (raw or "").strip(), flags=re.M).strip()
     try:
-        result = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
+        return json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
     except Exception:
-        result = {"summary": raw[:1500]}
-    usage = getattr(resp, "usage", None)
-    return {"result": result, "model": ac.get("model", "claude-sonnet-5-5"), "scope": scope.split(".")[0],
-            "tokens": {"in": getattr(usage, "input_tokens", 0), "out": getattr(usage, "output_tokens", 0)}}
+        return {"summary": raw[:1500] or "(응답 없음)"}
 
 
-def available() -> bool:
+def basic(imgs, meta, cfg, root) -> dict:
+    """Gemini 기본 분석 (무료 등급)."""
+    pieces, scope, note, context, f = _prepare(imgs, meta, cfg, root)
+    text = BASIC.format(context=context, scope=note, **f)
+    model = cfg.get("ai", {}).get("gemini_model", "gemini-flash-latest")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    parts = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(_jpeg(p)).decode()}} for p in pieces]
+    parts.append({"text": text})
+    body = {"contents": [{"parts": parts}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
+    for attempt in range(4):              # 무료 등급 속도 제한(429) 대비 재시도
+        r = requests.post(url, json=body, timeout=180,
+                          headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
+        if r.status_code in (429, 503):
+            time.sleep(30 * (attempt + 1))
+            continue
+        r.raise_for_status()
+        cands = r.json().get("candidates") or []
+        raw = "".join(p.get("text", "") for p in (cands[0].get("content", {}).get("parts", []) if cands else []))
+        return {"result": _parse(raw), "model": model, "scope": scope}
+    raise RuntimeError("Gemini 무료 한도 초과 — 잠시 뒤 다시 시도")
+
+
+def deep(imgs, meta, cfg, root, basic_result: dict | None = None) -> dict:
+    """Claude 심층 분석 (유료)."""
+    import anthropic
+    ac = cfg.get("ai", {})
+    pieces, scope, note, context, f = _prepare(imgs, meta, cfg, root)
+    ref = ""
+    if basic_result:
+        ref = ("참고로 다른 AI가 먼저 한 기본 분석입니다. 틀린 곳이 있으면 이미지 기준으로 바로잡으세요:\n"
+               + json.dumps(basic_result, ensure_ascii=False)[:3000] + "\n")
+    text = DEEP.format(context=context, basic=ref, scope=note, **f)
+    model = ac.get("model", "claude-sonnet-5-5")
+    blocks = [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                           "data": base64.b64encode(_jpeg(p)).decode()}} for p in pieces]
+    resp = anthropic.Anthropic().messages.create(
+        model=model, max_tokens=ac.get("max_tokens", 4000),
+        messages=[{"role": "user", "content": blocks + [{"type": "text", "text": text}]}])
+    raw = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text")
+    u = getattr(resp, "usage", None)
+    return {"result": _parse(raw), "model": model, "scope": scope,
+            "tokens": {"in": getattr(u, "input_tokens", 0), "out": getattr(u, "output_tokens", 0)}}
+
+
+def has_gemini() -> bool:
+    return bool((os.environ.get("GEMINI_API_KEY") or "").strip())
+
+
+def has_claude() -> bool:
     return bool((os.environ.get("ANTHROPIC_API_KEY") or "").strip())
