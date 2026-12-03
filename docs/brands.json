@@ -140,7 +140,8 @@
      "id": "rejuall",
      "name": "닥터리쥬올",
      "url": "https://www.qoo10.jp/shop/rejuall",
-     "active": true
+     "active": true,
+     "fav": true
     },
     {
      "id": "celladix",
