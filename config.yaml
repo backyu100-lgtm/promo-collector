@@ -32,6 +32,7 @@ capture:
 # AI 분석 (Claude) — 결재함에서 승인한 캡처만 분석해요
 ai:
   model: claude-sonnet-5-5
-  top_px: 0              # 0 = 캡처된 페이지 전체를 분석 (1건 약 100원). 비용을 줄이려면 4000 같은 숫자로 (맨 위 배너 구역만, 약 40원)
+  top_px: 0              # 0 = 캡처된 페이지 전체에서 분석 (상품 목록 제외 시 1건 약 60~80원). 숫자를 넣으면 맨 위 그만큼만
+  exclude_products: true # 상품 목록(상품 카드가 줄지어 있는 부분)은 빼고 배너·기획 영역만 분석
   max_tokens: 3000
   context_file: ai_context.md   # 셀로라바이 기준 (분석할 때 함께 전달)

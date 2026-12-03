@@ -52,6 +52,9 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .page .ph{background:#eee}
 .lk{position:absolute;border:2px solid rgba(214,51,108,.55);background:rgba(214,51,108,.06);border-radius:3px;display:none}
 .showlinks .lk{display:block}
+.pb{position:absolute;left:0;right:0;background:repeating-linear-gradient(45deg,rgba(80,80,80,.28) 0 12px,rgba(80,80,80,.12) 12px 24px);display:none;align-items:flex-start;justify-content:center;pointer-events:none}
+.pb span{background:#333;color:#fff;font-size:12px;padding:3px 10px;border-radius:0 0 6px 6px}
+.showprod .pb{display:flex}
 .lk:hover{background:rgba(214,51,108,.18)}
 .empty{color:var(--sub);padding:40px;text-align:center}
 #lock{max-width:340px;margin:120px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
@@ -336,7 +339,7 @@ function datePage(r, list) {
 }
 
 /* ── 캡처 보기 ── */
-let VIEW = {links: false, cmp: "", cmpBrand: ""};
+let VIEW = {links: false, prod: false, cmp: "", cmpBrand: ""};
 function tileSrc(t) {
   return t.drive ? `https://lh3.googleusercontent.com/d/${t.drive}=w1600` : t.src;
 }
@@ -347,7 +350,9 @@ function pageHTML(c) {
   const links = (c.links || []).filter(l => l.y < total).map(l =>
     `<a class="lk" target="_blank" rel="noopener" href="${esc(l.href)}" title="${esc(l.href)}"
       style="left:${l.x / c.width * 100}%;top:${l.y / total * 100}%;width:${l.w / c.width * 100}%;height:${l.h / total * 100}%"></a>`).join("");
-  return `<div class="page ${VIEW.links ? "showlinks" : ""}">${imgs}${links}</div>`;
+  const prod = (c.product_bands || []).map(([a, b]) =>
+    `<div class="pb" style="top:${a / total * 100}%;height:${(b - a) / total * 100}%"><span>상품 목록 · AI 분석에서 제외</span></div>`).join("");
+  return `<div class="page ${VIEW.links ? "showlinks" : ""} ${VIEW.prod ? "showprod" : ""}">${imgs}${links}${prod}</div>`;
 }
 function viewCapture(c, r) {
   const hist = D.captures.filter(x => x.platform === c.platform && x.brand === c.brand);
@@ -374,6 +379,7 @@ function viewCapture(c, r) {
       ${older ? `<a class="btn" href="${href(r.plat, r.tab, r.key, older.id)}">‹ 이전 수집</a>` : ""}
       ${newer ? `<a class="btn" href="${href(r.plat, r.tab, r.key, newer.id)}">다음 수집 ›</a>` : ""}
       <button class="btn ${VIEW.links ? "on" : ""}" id="tglLinks">링크 표시</button>
+      ${(c.product_bands || []).length ? `<button class="btn ${VIEW.prod ? "on" : ""}" id="tglProd" title="AI 분석에서 빠지는 상품 목록 구역">상품 영역</button>` : ""}
       <span style="font-size:13px;color:var(--sub)">비교</span>
       <select id="cmpBrand" title="비교할 브랜드">${bopts}</select>
       <select id="cmpSel" title="비교할 날짜"><option value="">${cb === mine ? "다른 날짜 고르기…" : "날짜 고르기…"}</option>${dopts}</select>
@@ -388,6 +394,11 @@ function viewCapture(c, r) {
 }
 function closeCmp() { VIEW.cmp = ""; VIEW.cmpBrand = ""; const y = scrollY; render(); scrollTo(0, y); }
 function afterView() {
+  if ($("#tglProd")) $("#tglProd").onclick = () => {
+    VIEW.prod = !VIEW.prod;
+    document.querySelectorAll(".page").forEach(p => p.classList.toggle("showprod", VIEW.prod));
+    $("#tglProd").classList.toggle("on", VIEW.prod);
+  };
   $("#tglLinks").onclick = () => {
     VIEW.links = !VIEW.links;
     document.querySelectorAll(".page").forEach(p => p.classList.toggle("showlinks", VIEW.links));
@@ -419,7 +430,7 @@ function withDependents(ids) {
   return out;
 }
 /* ── 🤖 AI 결재 ── */
-const AI_COST = 100;  // 캡처 1건 예상 비용(원, Sonnet·페이지 전체 기준 대략)
+const AI_COST = 70;   // 캡처 1건 예상 비용(원, Sonnet·상품 목록 제외 기준 대략)
 function aiLocal() { try { return JSON.parse(ls.get("pcAi") || "{}"); } catch (e) { return {}; } }
 function aiState(c) {
   const loc = aiLocal()[c.id];
@@ -486,7 +497,7 @@ function aiPanel(c) {
   const st = aiState(c), a = c.ai || {};
   if (st === "done" && a.result) {
     const R = a.result, O = R.overview || {}, B = R.banner || {}, E = R.evaluation || {};
-    return `<details class="aibox" open><summary>🤖 AI 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· ${esc((a.at || "").replace("T", " ").slice(0, 16))}</span></summary>
+    return `<details class="aibox" open><summary>🤖 AI 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· ${esc((a.at || "").replace("T", " ").slice(0, 16))}${a.scope ? " · " + esc(a.scope) : ""}</span></summary>
       <p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
       ${Object.keys(O).length ? `<h4>프로모션 개요</h4><table>${Object.entries(O).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
       ${B["메인 카피"] || B["소구 포인트"] ? `<h4>배너 분석</h4>

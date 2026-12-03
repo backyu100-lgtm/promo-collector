@@ -483,6 +483,16 @@
      "drive": "1T7B6WKRIJJWr9D8RWer5tKzwatvfrTdu",
      "h": 2000
     }
+   ],
+   "product_bands": [
+    [
+     21305,
+     22945
+    ],
+    [
+     23105,
+     24000
+    ]
    ]
   },
   {
@@ -1698,6 +1708,16 @@
      "drive": "1dEH-3acuUzr_k9j1xs3FCyryhOP78FsW",
      "h": 1575
     }
+   ],
+   "product_bands": [
+    [
+     14909,
+     16949
+    ],
+    [
+     17110,
+     21349
+    ]
    ]
   },
   {
@@ -2981,6 +3001,16 @@
      "drive": "1BmwT2OyhC89NgNbVUiU64nAeExeb8K3v",
      "h": 2000
     }
+   ],
+   "product_bands": [
+    [
+     17150,
+     19190
+    ],
+    [
+     19351,
+     24000
+    ]
    ]
   },
   {
@@ -4188,6 +4218,16 @@
      "drive": "1fAvo1YCqcHRJwOu_7SOCqWWWSRNQ5INV",
      "h": 1964
     }
+   ],
+   "product_bands": [
+    [
+     9938,
+     11358
+    ],
+    [
+     11498,
+     15737
+    ]
    ]
   },
   {
@@ -5737,6 +5777,16 @@
      "drive": "1tr1wPgqmCfjc3N42c06h5_hKgKzvwd9t",
      "h": 30
     }
+   ],
+   "product_bands": [
+    [
+     11955,
+     12695
+    ],
+    [
+     12861,
+     21788
+    ]
    ]
   },
   {
@@ -6945,7 +6995,17 @@
      "h": 1964
     }
    ],
-   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp",
+   "product_bands": [
+    [
+     9938,
+     11358
+    ],
+    [
+     11498,
+     15737
+    ]
+   ]
   },
   {
    "id": "qoo10-mediheal-20261202-145602",
@@ -8153,7 +8213,17 @@
      "h": 1964
     }
    ],
-   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp",
+   "product_bands": [
+    [
+     9938,
+     11358
+    ],
+    [
+     11498,
+     15737
+    ]
+   ]
   },
   {
    "id": "qoo10-anua-20261202-151059",
@@ -8890,6 +8960,16 @@
      "drive": "1J0LTzhRsu3WKyEULKIN3wEQ_AnEsh5GE",
      "h": 2000
     }
+   ],
+   "product_bands": [
+    [
+     19413,
+     21053
+    ],
+    [
+     21213,
+     24000
+    ]
    ]
   },
   {
@@ -10106,7 +10186,17 @@
      "h": 1575
     }
    ],
-   "thumb": "thumbs/qoo10-celimax-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-celimax-20261202-1420.webp",
+   "product_bands": [
+    [
+     14909,
+     16949
+    ],
+    [
+     17110,
+     21349
+    ]
+   ]
   },
   {
    "id": "qoo10-vt-20261202-151059",
@@ -11390,7 +11480,17 @@
      "h": 2000
     }
    ],
-   "thumb": "thumbs/qoo10-vt-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-vt-20261202-1420.webp",
+   "product_bands": [
+    [
+     17150,
+     19190
+    ],
+    [
+     19351,
+     24000
+    ]
+   ]
   },
   {
    "id": "qoo10-mediheal-20261202-151059",
@@ -12598,7 +12698,17 @@
      "h": 1964
     }
    ],
-   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp",
+   "product_bands": [
+    [
+     9938,
+     11358
+    ],
+    [
+     11498,
+     15737
+    ]
+   ]
   },
   {
    "id": "qoo10-medicube-20261202-151059",
@@ -14148,7 +14258,17 @@
      "h": 30
     }
    ],
-   "thumb": "thumbs/qoo10-medicube-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-medicube-20261202-1420.webp",
+   "product_bands": [
+    [
+     11955,
+     12695
+    ],
+    [
+     12861,
+     21788
+    ]
+   ]
   },
   {
    "id": "qoo10-about___tone_jp-20261202-151059",
@@ -14751,6 +14871,16 @@
      "drive": "1hKnaYyz7VkEdUT-lVGfW9MfINrzqb1kl",
      "h": 1941
     }
+   ],
+   "product_bands": [
+    [
+     14918,
+     15758
+    ],
+    [
+     15918,
+     17714
+    ]
    ]
   },
   {
@@ -15650,6 +15780,28 @@
      "drive": "1cOW3SSvw2mRdnZ4IPiIG3CpqSwfBJTky",
      "h": 279
     }
+   ],
+   "product_bands": [
+    [
+     8286,
+     8726
+    ],
+    [
+     9270,
+     10290
+    ],
+    [
+     10392,
+     11812
+    ],
+    [
+     11935,
+     13015
+    ],
+    [
+     13671,
+     14071
+    ]
    ]
   },
   {
@@ -18088,6 +18240,20 @@
      "drive": "1aDfZc3GUBcQJ8TwbWjk3f1L24hibgphn",
      "h": 1808
     }
+   ],
+   "product_bands": [
+    [
+     15128,
+     15568
+    ],
+    [
+     16020,
+     17352
+    ],
+    [
+     17804,
+     23580
+    ]
    ]
   },
   {
@@ -18553,6 +18719,12 @@
      "drive": "1PmroH0eWElCdl0grGOGIqaRN_c1fOGz-",
      "h": 1373
     }
+   ],
+   "product_bands": [
+    [
+     13129,
+     14393
+    ]
    ]
   },
   {
@@ -19761,6 +19933,16 @@
      "drive": "1eyHRAoVdShBiJ2V4bxLPTwhjkNp0rnjo",
      "h": 1561
     }
+   ],
+   "product_bands": [
+    [
+     14006,
+     15086
+    ],
+    [
+     15226,
+     20931
+    ]
    ]
   },
   {
@@ -21149,6 +21331,16 @@
      "drive": "1PTUwS3IhqvG4JY-7NLI6RCP1FirrbVdh",
      "h": 170
     }
+   ],
+   "product_bands": [
+    [
+     12425,
+     14865
+    ],
+    [
+     15025,
+     21540
+    ]
    ]
   },
   {
@@ -21270,7 +21462,8 @@
      "drive": "1Sy6BZw9i992TNFa9CikuNBamptPkqXBV",
      "h": 2000
     }
-   ]
+   ],
+   "product_bands": []
   },
   {
    "id": "qoo10-skinnlab-20261202-151059",
@@ -22196,6 +22389,36 @@
      "drive": "15Djp4fehbz-YtmrWth6x6TtFGete0Cti",
      "h": 463
     }
+   ],
+   "product_bands": [
+    [
+     15831,
+     16231
+    ],
+    [
+     16754,
+     17154
+    ],
+    [
+     17677,
+     18417
+    ],
+    [
+     19766,
+     20506
+    ],
+    [
+     20689,
+     21089
+    ],
+    [
+     21272,
+     21672
+    ],
+    [
+     21855,
+     22255
+    ]
    ]
   },
   {
@@ -23985,6 +24208,16 @@
      "drive": "1NpDZnYugHRyLnND7S7HakY1-2YclAAgk",
      "h": 1023
     }
+   ],
+   "product_bands": [
+    [
+     9869,
+     11289
+    ],
+    [
+     11430,
+     20375
+    ]
    ]
   },
   {
@@ -24925,6 +25158,16 @@
      "drive": "1finUeZKxGPpGv9mZagqsQupAiTyf5CB3",
      "h": 1130
     }
+   ],
+   "product_bands": [
+    [
+     5324,
+     5764
+    ],
+    [
+     5925,
+     8887
+    ]
    ]
   },
   {
@@ -26434,6 +26677,16 @@
      "drive": "1mXJw2rQtPYgCD1qPavmEPNeKx-u_EX5F",
      "h": 1228
     }
+   ],
+   "product_bands": [
+    [
+     12949,
+     14709
+    ],
+    [
+     14875,
+     20985
+    ]
    ]
   },
   {
@@ -26576,7 +26829,8 @@
      "drive": "1wEDXzaVr43rhT0fc3lZ9zZjk5Ex2O6mk",
      "h": 2000
     }
-   ]
+   ],
+   "product_bands": []
   },
   {
    "id": "qoo10-blancnature-20261202-151059",
@@ -27124,6 +27378,16 @@
      "drive": "1UZZMzICD3D804w6YBjU4y8VeUGk1KlAi",
      "h": 2000
     }
+   ],
+   "product_bands": [
+    [
+     20825,
+     21565
+    ],
+    [
+     21706,
+     23766
+    ]
    ]
   },
   {
@@ -27497,6 +27761,16 @@
      "drive": "10E_Cv5gf-qsn0z46ZYe5ZGFSnC8D39OR",
      "h": 1542
     }
+   ],
+   "product_bands": [
+    [
+     6639,
+     7079
+    ],
+    [
+     7239,
+     8894
+    ]
    ]
   },
   {
@@ -28115,6 +28389,16 @@
      "drive": "1EHA79jU01r67Db853EGwsiISX-c6RdXp",
      "h": 1994
     }
+   ],
+   "product_bands": [
+    [
+     20691,
+     21531
+    ],
+    [
+     21692,
+     23347
+    ]
    ]
   },
   {
@@ -28636,6 +28920,20 @@
      "drive": "1wrEztLiMbIvjYE1xG31L8UbW1BEzKPPz",
      "h": 1620
     }
+   ],
+   "product_bands": [
+    [
+     12360,
+     13100
+    ],
+    [
+     13256,
+     13656
+    ],
+    [
+     14152,
+     14992
+    ]
    ]
   },
   {
@@ -29823,6 +30121,28 @@
      "drive": "1irIPSJG7StRwFEzfO6i8YRH0Yx0Sl2m-",
      "h": 1554
     }
+   ],
+   "product_bands": [
+    [
+     1623,
+     3068
+    ],
+    [
+     13707,
+     16147
+    ],
+    [
+     16334,
+     17574
+    ],
+    [
+     18160,
+     19000
+    ],
+    [
+     19586,
+     21346
+    ]
    ]
   },
   {
@@ -30350,6 +30670,16 @@
      "drive": "16PTUGZrHxDc38qjppCozCFOL09aygJJb",
      "h": 334
     }
+   ],
+   "product_bands": [
+    [
+     20469,
+     20869
+    ],
+    [
+     21009,
+     22107
+    ]
    ]
   },
   {
@@ -30847,6 +31177,16 @@
      "drive": "1EnyQo_4QEaZiSa1kWMpbCskt6nAODHAQ",
      "h": 1414
     }
+   ],
+   "product_bands": [
+    [
+     7701,
+     8141
+    ],
+    [
+     8301,
+     10766
+    ]
    ]
   },
   {
@@ -31445,6 +31785,16 @@
      "drive": "17GVLnijBdp13Zggx4M9iOHjzomQ9mP-7",
      "h": 843
     }
+   ],
+   "product_bands": [
+    [
+     11130,
+     11570
+    ],
+    [
+     11731,
+     14196
+    ]
    ]
   },
   {
@@ -32576,6 +32926,16 @@
      "drive": "1JxepP3L3yL9AE9-vEZhcJI9O--zAlBfa",
      "h": 279
     }
+   ],
+   "product_bands": [
+    [
+     14924,
+     15324
+    ],
+    [
+     15465,
+     19704
+    ]
    ]
   },
   {
@@ -33611,6 +33971,16 @@
      "drive": "1-o9H4rw3hpIV_KwUQ6T67BBTCnt3wk3o",
      "h": 1475
     }
+   ],
+   "product_bands": [
+    [
+     13521,
+     14601
+    ],
+    [
+     14742,
+     19232
+    ]
    ]
   },
   {
@@ -34699,6 +35069,16 @@
      "drive": "1smJkmPB1InrI9YDhAA9PeTuIgZG9k2A0",
      "h": 1768
     }
+   ],
+   "product_bands": [
+    [
+     8014,
+     9254
+    ],
+    [
+     9415,
+     15525
+    ]
    ]
   },
   {
@@ -35121,6 +35501,20 @@
      "drive": "15zlaZRZPh_6AACQCjrwU0jOe2k1VSPSS",
      "h": 520
     }
+   ],
+   "product_bands": [
+    [
+     19928,
+     20328
+    ],
+    [
+     20550,
+     20990
+    ],
+    [
+     21232,
+     21972
+    ]
    ]
   },
   {
@@ -36535,6 +36929,20 @@
      "drive": "1EmdmIElakhr95PiKgE2fYy7Zsuilk6Cn",
      "h": 303
     }
+   ],
+   "product_bands": [
+    [
+     3098,
+     4348
+    ],
+    [
+     4579,
+     5511
+    ],
+    [
+     6736,
+     8022
+    ]
    ]
   },
   {
@@ -37380,6 +37788,16 @@
      "drive": "1bCiKOivYvLuQwxvy9tACY6Q9gAw0AE7v",
      "h": 1174
     }
+   ],
+   "product_bands": [
+    [
+     7785,
+     8265
+    ],
+    [
+     11782,
+     12191
+    ]
    ]
   },
   {
@@ -38353,6 +38771,20 @@
      "drive": "1hQrkjTrFocOfUhGOwQjpDWqyZzPb2VoG",
      "h": 1909
     }
+   ],
+   "product_bands": [
+    [
+     4914,
+     5394
+    ],
+    [
+     5527,
+     6322
+    ],
+    [
+     6456,
+     8117
+    ]
    ]
   },
   {
@@ -39667,6 +40099,20 @@
      "drive": "1KKj6HwrolSgWte--m__TMPVmAWEqrj-H",
      "h": 412
     }
+   ],
+   "product_bands": [
+    [
+     3692,
+     4172
+    ],
+    [
+     4449,
+     4929
+    ],
+    [
+     5205,
+     6522
+    ]
    ]
   },
   {
@@ -40619,6 +41065,24 @@
      "drive": "1kpYdTvq_0a2J7yykPIGsYy_Lfq8w3MkX",
      "h": 343
     }
+   ],
+   "product_bands": [
+    [
+     3619,
+     4099
+    ],
+    [
+     5251,
+     5731
+    ],
+    [
+     7327,
+     7831
+    ],
+    [
+     8376,
+     8712
+    ]
    ]
   },
   {
@@ -41567,6 +42031,20 @@
      "drive": "1JVlKRrzdeC0GzvLXJXeUrc8FU2cFtlfv",
      "h": 837
     }
+   ],
+   "product_bands": [
+    [
+     9183,
+     10026
+    ],
+    [
+     10129,
+     10571
+    ],
+    [
+     13049,
+     14187
+    ]
    ]
   },
   {
@@ -42866,6 +43344,24 @@
      "drive": "13kQIN82hgQ8A_nHYx3ShR_jr4LVkQ2zB",
      "h": 529
     }
+   ],
+   "product_bands": [
+    [
+     9561,
+     10065
+    ],
+    [
+     11718,
+     12198
+    ],
+    [
+     12488,
+     12968
+    ],
+    [
+     14035,
+     14599
+    ]
    ]
   },
   {
@@ -43903,6 +44399,16 @@
      "drive": "1_EoXD8lFZhdQLPUx2urdB2FgnUq6qDn5",
      "h": 997
     }
+   ],
+   "product_bands": [
+    [
+     9760,
+     10240
+    ],
+    [
+     14424,
+     14928
+    ]
    ]
   },
   {
@@ -45119,7 +45625,17 @@
      "h": 1575
     }
    ],
-   "thumb": "thumbs/qoo10-celimax-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-celimax-20261202-1420.webp",
+   "product_bands": [
+    [
+     14909,
+     16949
+    ],
+    [
+     17110,
+     21349
+    ]
+   ]
   },
   {
    "id": "qoo10-vt-20261202-154128",
@@ -46403,7 +46919,17 @@
      "h": 2000
     }
    ],
-   "thumb": "thumbs/qoo10-vt-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-vt-20261202-1420.webp",
+   "product_bands": [
+    [
+     17150,
+     19190
+    ],
+    [
+     19351,
+     24000
+    ]
+   ]
   },
   {
    "id": "qoo10-mediheal-20261202-154128",
@@ -47611,7 +48137,17 @@
      "h": 1964
     }
    ],
-   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-mediheal-20261202-1420.webp",
+   "product_bands": [
+    [
+     9938,
+     11358
+    ],
+    [
+     11498,
+     15737
+    ]
+   ]
   },
   {
    "id": "qoo10-medicube-20261202-154128",
@@ -49161,7 +49697,17 @@
      "h": 30
     }
    ],
-   "thumb": "thumbs/qoo10-medicube-20261202-1420.webp"
+   "thumb": "thumbs/qoo10-medicube-20261202-1420.webp",
+   "product_bands": [
+    [
+     11955,
+     12695
+    ],
+    [
+     12861,
+     21788
+    ]
+   ]
   },
   {
    "id": "qoo10-about___tone_jp-20261202-154128",
@@ -49765,7 +50311,17 @@
      "h": 1941
     }
    ],
-   "thumb": "thumbs/qoo10-about___tone_jp-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-about___tone_jp-20261202-151059.webp",
+   "product_bands": [
+    [
+     14918,
+     15758
+    ],
+    [
+     15918,
+     17714
+    ]
+   ]
   },
   {
    "id": "qoo10-cosnori_official-20261202-154128",
@@ -50665,7 +51221,29 @@
      "h": 279
     }
    ],
-   "thumb": "thumbs/qoo10-cosnori_official-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-cosnori_official-20261202-151059.webp",
+   "product_bands": [
+    [
+     8286,
+     8726
+    ],
+    [
+     9270,
+     10290
+    ],
+    [
+     10392,
+     11812
+    ],
+    [
+     11935,
+     13015
+    ],
+    [
+     13671,
+     14071
+    ]
+   ]
   },
   {
    "id": "qoo10-cen24_official-20261202-154128",
@@ -53104,7 +53682,21 @@
      "h": 1808
     }
    ],
-   "thumb": "thumbs/qoo10-cen24_official-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-cen24_official-20261202-151059.webp",
+   "product_bands": [
+    [
+     15128,
+     15568
+    ],
+    [
+     16020,
+     17352
+    ],
+    [
+     17804,
+     23580
+    ]
+   ]
   },
   {
    "id": "qoo10-unove-20261202-154128",
@@ -53570,7 +54162,13 @@
      "h": 1373
     }
    ],
-   "thumb": "thumbs/qoo10-unove-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-unove-20261202-151059.webp",
+   "product_bands": [
+    [
+     13129,
+     14393
+    ]
+   ]
   },
   {
    "id": "qoo10-cosrx-20261202-154128",
@@ -54779,7 +55377,17 @@
      "h": 1561
     }
    ],
-   "thumb": "thumbs/qoo10-cosrx-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-cosrx-20261202-151059.webp",
+   "product_bands": [
+    [
+     14006,
+     15086
+    ],
+    [
+     15226,
+     20931
+    ]
+   ]
   },
   {
    "id": "qoo10-torriden-20261202-154128",
@@ -56168,7 +56776,17 @@
      "h": 170
     }
    ],
-   "thumb": "thumbs/qoo10-torriden-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-torriden-20261202-151059.webp",
+   "product_bands": [
+    [
+     12425,
+     14865
+    ],
+    [
+     15025,
+     21540
+    ]
+   ]
   },
   {
    "id": "qoo10-isntree-20261202-154128",
@@ -56290,7 +56908,8 @@
      "h": 2000
     }
    ],
-   "thumb": "thumbs/qoo10-isntree-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-isntree-20261202-151059.webp",
+   "product_bands": []
   },
   {
    "id": "qoo10-skinnlab-20261202-154128",
@@ -57217,7 +57836,37 @@
      "h": 463
     }
    ],
-   "thumb": "thumbs/qoo10-skinnlab-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-skinnlab-20261202-151059.webp",
+   "product_bands": [
+    [
+     15831,
+     16231
+    ],
+    [
+     16754,
+     17154
+    ],
+    [
+     17677,
+     18417
+    ],
+    [
+     19766,
+     20506
+    ],
+    [
+     20689,
+     21089
+    ],
+    [
+     21272,
+     21672
+    ],
+    [
+     21855,
+     22255
+    ]
+   ]
   },
   {
    "id": "qoo10-skin1004japan-20261202-154128",
@@ -59007,7 +59656,17 @@
      "h": 1023
     }
    ],
-   "thumb": "thumbs/qoo10-skin1004japan-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-skin1004japan-20261202-151059.webp",
+   "product_bands": [
+    [
+     9869,
+     11289
+    ],
+    [
+     11430,
+     20375
+    ]
+   ]
   },
   {
    "id": "qoo10-perfectonefocus-20261202-154128",
@@ -59948,7 +60607,17 @@
      "h": 1130
     }
    ],
-   "thumb": "thumbs/qoo10-perfectonefocus-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-perfectonefocus-20261202-151059.webp",
+   "product_bands": [
+    [
+     5324,
+     5764
+    ],
+    [
+     5925,
+     8887
+    ]
+   ]
   },
   {
    "id": "qoo10-dalba-20261202-154128",
@@ -61458,7 +62127,17 @@
      "h": 1228
     }
    ],
-   "thumb": "thumbs/qoo10-dalba-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-dalba-20261202-151059.webp",
+   "product_bands": [
+    [
+     12949,
+     14709
+    ],
+    [
+     14875,
+     20985
+    ]
+   ]
   },
   {
    "id": "qoo10-romand-20261202-154128",
@@ -61601,7 +62280,8 @@
      "h": 2000
     }
    ],
-   "thumb": "thumbs/qoo10-romand-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-romand-20261202-151059.webp",
+   "product_bands": []
   },
   {
    "id": "qoo10-blancnature-20261202-154128",
@@ -62150,7 +62830,17 @@
      "h": 2000
     }
    ],
-   "thumb": "thumbs/qoo10-blancnature-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-blancnature-20261202-151059.webp",
+   "product_bands": [
+    [
+     20825,
+     21565
+    ],
+    [
+     21706,
+     23766
+    ]
+   ]
   },
   {
    "id": "qoo10-aestura-jp-20261202-154128",
@@ -62524,7 +63214,17 @@
      "h": 1542
     }
    ],
-   "thumb": "thumbs/qoo10-aestura-jp-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-aestura-jp-20261202-151059.webp",
+   "product_bands": [
+    [
+     6639,
+     7079
+    ],
+    [
+     7239,
+     8894
+    ]
+   ]
   },
   {
    "id": "qoo10-laneige-q-20261202-154128",
@@ -63143,7 +63843,17 @@
      "h": 1994
     }
    ],
-   "thumb": "thumbs/qoo10-laneige-q-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-laneige-q-20261202-151059.webp",
+   "product_bands": [
+    [
+     20691,
+     21531
+    ],
+    [
+     21692,
+     23347
+    ]
+   ]
   },
   {
    "id": "qoo10-23yearsold_official-20261202-154128",
@@ -63665,7 +64375,21 @@
      "h": 1620
     }
    ],
-   "thumb": "thumbs/qoo10-23yearsold_official-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-23yearsold_official-20261202-151059.webp",
+   "product_bands": [
+    [
+     12360,
+     13100
+    ],
+    [
+     13256,
+     13656
+    ],
+    [
+     14152,
+     14992
+    ]
+   ]
   },
   {
    "id": "qoo10-sungbooneditor-20261202-154128",
@@ -64853,7 +65577,29 @@
      "h": 1554
     }
    ],
-   "thumb": "thumbs/qoo10-sungbooneditor-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-sungbooneditor-20261202-151059.webp",
+   "product_bands": [
+    [
+     1623,
+     3068
+    ],
+    [
+     13707,
+     16147
+    ],
+    [
+     16334,
+     17574
+    ],
+    [
+     18160,
+     19000
+    ],
+    [
+     19586,
+     21346
+    ]
+   ]
   },
   {
    "id": "qoo10-rejuall-20261202-154128",
@@ -65381,7 +66127,17 @@
      "h": 334
     }
    ],
-   "thumb": "thumbs/qoo10-rejuall-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-rejuall-20261202-151059.webp",
+   "product_bands": [
+    [
+     20469,
+     20869
+    ],
+    [
+     21009,
+     22107
+    ]
+   ]
   },
   {
    "id": "qoo10-celladix-20261202-154128",
@@ -65879,7 +66635,17 @@
      "h": 1414
     }
    ],
-   "thumb": "thumbs/qoo10-celladix-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-celladix-20261202-151059.webp",
+   "product_bands": [
+    [
+     7701,
+     8141
+    ],
+    [
+     8301,
+     10766
+    ]
+   ]
   },
   {
    "id": "qoo10-yunjac-20261202-154128",
@@ -66478,7 +67244,17 @@
      "h": 843
     }
    ],
-   "thumb": "thumbs/qoo10-yunjac-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-yunjac-20261202-151059.webp",
+   "product_bands": [
+    [
+     11130,
+     11570
+    ],
+    [
+     11731,
+     14196
+    ]
+   ]
   },
   {
    "id": "qoo10-banilaco-20261202-154128",
@@ -67610,7 +68386,17 @@
      "h": 279
     }
    ],
-   "thumb": "thumbs/qoo10-banilaco-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-banilaco-20261202-151059.webp",
+   "product_bands": [
+    [
+     14924,
+     15324
+    ],
+    [
+     15465,
+     19704
+    ]
+   ]
   },
   {
    "id": "qoo10-numbuzin-20261202-154128",
@@ -68646,7 +69432,17 @@
      "h": 1475
     }
    ],
-   "thumb": "thumbs/qoo10-numbuzin-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-numbuzin-20261202-151059.webp",
+   "product_bands": [
+    [
+     13521,
+     14601
+    ],
+    [
+     14742,
+     19232
+    ]
+   ]
   },
   {
    "id": "qoo10-luluhana-20261202-154128",
@@ -69735,7 +70531,17 @@
      "h": 1768
     }
    ],
-   "thumb": "thumbs/qoo10-luluhana-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-luluhana-20261202-151059.webp",
+   "product_bands": [
+    [
+     8014,
+     9254
+    ],
+    [
+     9415,
+     15525
+    ]
+   ]
   },
   {
    "id": "qoo10-tfit-20261202-154128",
@@ -70158,7 +70964,21 @@
      "h": 520
     }
    ],
-   "thumb": "thumbs/qoo10-tfit-20261202-151059.webp"
+   "thumb": "thumbs/qoo10-tfit-20261202-151059.webp",
+   "product_bands": [
+    [
+     19928,
+     20328
+    ],
+    [
+     20550,
+     20990
+    ],
+    [
+     21232,
+     21972
+    ]
+   ]
   },
   {
    "id": "rakuten-apr-japan-20261202-154128",
@@ -71573,7 +72393,21 @@
      "h": 303
     }
    ],
-   "thumb": "thumbs/rakuten-apr-japan-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-apr-japan-20261202-151059.webp",
+   "product_bands": [
+    [
+     3098,
+     4348
+    ],
+    [
+     4579,
+     5511
+    ],
+    [
+     6736,
+     8022
+    ]
+   ]
   },
   {
    "id": "rakuten-vtcosmetic-official-20261202-154128",
@@ -72419,7 +73253,17 @@
      "h": 1174
     }
    ],
-   "thumb": "thumbs/rakuten-vtcosmetic-official-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-vtcosmetic-official-20261202-151059.webp",
+   "product_bands": [
+    [
+     7785,
+     8265
+    ],
+    [
+     11782,
+     12191
+    ]
+   ]
   },
   {
    "id": "rakuten-anuajapan-20261202-154128",
@@ -73393,7 +74237,21 @@
      "h": 1909
     }
    ],
-   "thumb": "thumbs/rakuten-anuajapan-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-anuajapan-20261202-151059.webp",
+   "product_bands": [
+    [
+     4914,
+     5394
+    ],
+    [
+     5527,
+     6322
+    ],
+    [
+     6456,
+     8117
+    ]
+   ]
   },
   {
    "id": "rakuten-manyo-official-20261202-154128",
@@ -74708,7 +75566,21 @@
      "h": 412
     }
    ],
-   "thumb": "thumbs/rakuten-manyo-official-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-manyo-official-20261202-151059.webp",
+   "product_bands": [
+    [
+     3692,
+     4172
+    ],
+    [
+     4449,
+     4929
+    ],
+    [
+     5205,
+     6522
+    ]
+   ]
   },
   {
    "id": "rakuten-skin1004-official-20261202-154128",
@@ -75661,7 +76533,25 @@
      "h": 343
     }
    ],
-   "thumb": "thumbs/rakuten-skin1004-official-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-skin1004-official-20261202-151059.webp",
+   "product_bands": [
+    [
+     3619,
+     4099
+    ],
+    [
+     5251,
+     5731
+    ],
+    [
+     7327,
+     7831
+    ],
+    [
+     8376,
+     8712
+    ]
+   ]
   },
   {
    "id": "rakuten-torriden-official-20261202-154128",
@@ -76610,7 +77500,21 @@
      "h": 837
     }
    ],
-   "thumb": "thumbs/rakuten-torriden-official-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-torriden-official-20261202-151059.webp",
+   "product_bands": [
+    [
+     9183,
+     10026
+    ],
+    [
+     10129,
+     10571
+    ],
+    [
+     13049,
+     14187
+    ]
+   ]
   },
   {
    "id": "rakuten-biohealboh-20261202-154128",
@@ -77648,7 +78552,17 @@
      "h": 997
     }
    ],
-   "thumb": "thumbs/rakuten-biohealboh-20261202-151059.webp"
+   "thumb": "thumbs/rakuten-biohealboh-20261202-151059.webp",
+   "product_bands": [
+    [
+     9760,
+     10240
+    ],
+    [
+     14424,
+     14928
+    ]
+   ]
   },
   {
    "id": "rakuten-lalogiquejapan-20261203-103924",
@@ -77974,6 +78888,12 @@
      "drive": "1Im94bpEdLnjISi78x9WhzicIVBICDWqs",
      "h": 338
     }
+   ],
+   "product_bands": [
+    [
+     4853,
+     5333
+    ]
    ]
   }
  ],

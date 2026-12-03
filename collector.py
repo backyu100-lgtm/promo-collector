@@ -27,6 +27,7 @@ from playwright.sync_api import sync_playwright
 from src import drive as drv
 from src import vault
 from src import ai as aimod
+from src import regions
 
 ROOT = Path(__file__).parent
 DOCS = ROOT / "docs"
@@ -391,7 +392,8 @@ def main():
         rec = {"id": job["cid"], "platform": plat, "brand": b["id"], "date": today,
                "time": now.strftime("%H:%M"), "url": b["url"], "title": info["title"],
                "promo": promo, "width": cc["width"], "height": info["height"],
-               "links": info["links"], "hashes": r["hashes"]}
+               "links": info["links"], "hashes": r["hashes"],
+               "product_bands": regions.product_bands(info["links"], info["height"], plat)}
         d = get_drive()
         same, why = unchanged(prev, rec, imgs, d, cc) if prev else (False, "첫 수집")
         rec["change"] = "변화 없음" if same else why
@@ -483,7 +485,9 @@ def run_ai(args, data: dict, cfg: dict, drive) -> None:
                 raise RuntimeError("캡처 이미지를 불러오지 못함")
             out = aimod.analyze(imgs, {"brand": names.get((c["platform"], c["brand"]), c["brand"]),
                                        "platform": cfg["platforms"][c["platform"]]["label"],
-                                       "date": c["date"], "title": c.get("title", "")}, cfg, ROOT)
+                                       "date": c["date"], "title": c.get("title", ""),
+                                       "bands": c.get("product_bands") or regions.product_bands(c.get("links", []), c["height"], c["platform"])},
+                                      cfg, ROOT)
             c["ai"] = {**(c.get("ai") or {}), "status": "done", "at": dt.datetime.now(KST).isoformat(timespec="minutes"), **out}
             total_in += out["tokens"]["in"]; total_out += out["tokens"]["out"]
             print(f"🤖 분석 완료: {label} (토큰 {out['tokens']['in']}+{out['tokens']['out']})")

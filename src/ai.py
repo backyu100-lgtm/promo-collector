@@ -8,11 +8,13 @@ import os
 import re
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
+
+from . import regions
 
 PROMPT = """당신은 일본 Qoo10·라쿠텐 뷰티 시장을 잘 아는 한국인 이커머스 MD입니다.
 첨부한 이미지는 경쟁 브랜드「{brand}」의 {platform} 샵 페이지를 위에서부터 순서대로 자른 캡처입니다 (수집일 {date}, {scope}).
-위쪽 배너 구역뿐 아니라 아래쪽 기획세트·상품 구성·가격대·쿠폰 안내까지 페이지 전체 흐름을 보고 판단하세요.
+상품 목록(상품 카드가 줄지어 있는 부분)은 빼고 배너·기획세트·쿠폰 안내 같은 프로모션 영역만 잘라 보냈습니다. 이 흐름을 보고 판단하세요.
 페이지 제목: {title}
 맨 위에는 {platform} 사이트 공통 배너가 있을 수 있으니, 브랜드 자체 프로모션과 구분해서 보세요.
 
@@ -70,6 +72,32 @@ def split_top(imgs: list[Image.Image], top_px: int, piece: int = 2000) -> list[I
     return [canvas.crop((0, t, canvas.width, min(t + piece, h))) for t in range(0, h, piece)]
 
 
+def banner_pieces(imgs: list[Image.Image], keep: list[tuple[int, int]], piece: int = 2000) -> list[Image.Image]:
+    """배너 쪽 구역만 이어 붙여 piece 높이로 자름. 구역이 끊긴 자리에는 회색 선을 넣어 표시."""
+    total = sum(im.height for im in imgs)
+    full = Image.new("RGB", (imgs[0].width, total), "white")
+    y = 0
+    for im in imgs:
+        full.paste(im, (0, y))
+        y += im.height
+    parts = [full.crop((0, a, full.width, min(b, total))) for a, b in keep if a < total]
+    sep = 24
+    h = sum(p.height for p in parts) + sep * (len(parts) - 1)
+    canvas = Image.new("RGB", (full.width, h), "white")
+    y = 0
+    for i, p in enumerate(parts):
+        if i:
+            d = ImageDraw.Draw(canvas)
+            d.rectangle([0, y, full.width, y + sep - 1], fill=(150, 150, 150))
+            y += sep
+        canvas.paste(p, (0, y))
+        y += p.height
+    cuts = list(range(0, h, piece)) + [h]
+    if len(cuts) > 2 and cuts[-1] - cuts[-2] < 300:   # 마지막 조각이 너무 짧으면 앞 조각에 붙임
+        cuts.pop(-2)
+    return [canvas.crop((0, a, canvas.width, b)) for a, b in zip(cuts, cuts[1:])]
+
+
 def analyze(imgs: list[Image.Image], meta: dict, cfg: dict, root: Path) -> dict:
     import anthropic
 
@@ -78,9 +106,17 @@ def analyze(imgs: list[Image.Image], meta: dict, cfg: dict, root: Path) -> dict:
     context = ctx_path.read_text(encoding="utf-8") if ctx_path.exists() else "(정보 없음)"
     context = "\n".join(l for l in context.splitlines() if not l.startswith("#"))
     total = sum(im.height for im in imgs)
-    top = ac.get("top_px", 0) or total            # 0 = 캡처된 페이지 전체
-    pieces = split_top(imgs, top)
-    scope = f"페이지 전체 {total:,}px" if top >= total else f"맨 위 {top:,}px"
+    top = min(ac.get("top_px", 0) or total, total)   # 0 = 캡처된 페이지 전체
+    keep = [(0, top)]
+    bands = meta.pop("bands", None) or []
+    if ac.get("exclude_products", True) and bands:
+        keep = [(a, min(b, top)) for a, b in regions.keep_regions(total, bands) if a < top]
+    pieces = banner_pieces(imgs, keep)
+    kept = sum(b - a for a, b in keep)
+    scope = (f"상품 목록을 뺀 배너 영역 {kept:,}px, 원래 페이지 {total:,}px" if kept < top
+             else f"페이지 {'전체 ' if top >= total else '맨 위 '}{top:,}px")
+    if kept < top:
+        scope += ". 회색 가로선은 상품 목록을 잘라낸 자리"
     text = PROMPT.format(context=context.strip(), scope=scope, **meta)
     client = anthropic.Anthropic()
     resp = client.messages.create(
@@ -95,7 +131,7 @@ def analyze(imgs: list[Image.Image], meta: dict, cfg: dict, root: Path) -> dict:
     except Exception:
         result = {"summary": raw[:1500]}
     usage = getattr(resp, "usage", None)
-    return {"result": result, "model": ac.get("model", "claude-sonnet-5-5"),
+    return {"result": result, "model": ac.get("model", "claude-sonnet-5-5"), "scope": scope.split(".")[0],
             "tokens": {"in": getattr(usage, "input_tokens", 0), "out": getattr(usage, "output_tokens", 0)}}
 
 
