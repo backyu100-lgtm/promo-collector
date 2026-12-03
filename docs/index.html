@@ -419,7 +419,7 @@ function withDependents(ids) {
   return out;
 }
 /* ── 🤖 AI 결재 ── */
-const AI_COST = 40;   // 캡처 1건 예상 비용(원, Sonnet 기준 대략)
+const AI_COST = 100;  // 캡처 1건 예상 비용(원, Sonnet·페이지 전체 기준 대략)
 function aiLocal() { try { return JSON.parse(ls.get("pcAi") || "{}"); } catch (e) { return {}; } }
 function aiState(c) {
   const loc = aiLocal()[c.id];

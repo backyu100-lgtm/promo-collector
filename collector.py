@@ -206,7 +206,7 @@ def top_changed(prev_top: Image.Image | None, cur_top: Image.Image | None, cc: d
     return False
 
 
-def load_tiles(rec: dict, drive) -> list[Image.Image]:
+def load_tiles(rec: dict, drive, limit: int = 6000) -> list[Image.Image]:
     out = []
     for t in rec.get("tiles", []):
         try:
@@ -218,7 +218,7 @@ def load_tiles(rec: dict, drive) -> list[Image.Image]:
                 break
         except Exception:
             break
-        if sum(im.height for im in out) >= 6000:
+        if limit and sum(im.height for im in out) >= limit:
             break
     return out
 
@@ -478,7 +478,7 @@ def run_ai(args, data: dict, cfg: dict, drive) -> None:
     for c in todo:
         label = f"{names.get((c['platform'], c['brand']), c['brand'])} {c['date']} {c['time']}"
         try:
-            imgs = load_tiles(c, drive)
+            imgs = load_tiles(c, drive, cfg.get("ai", {}).get("top_px", 0))
             if not imgs:
                 raise RuntimeError("캡처 이미지를 불러오지 못함")
             out = aimod.analyze(imgs, {"brand": names.get((c["platform"], c["brand"]), c["brand"]),

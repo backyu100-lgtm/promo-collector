@@ -32,6 +32,6 @@ capture:
 # AI 분석 (Claude) — 결재함에서 승인한 캡처만 분석해요
 ai:
   model: claude-sonnet-5-5
-  top_px: 4000           # 페이지 맨 위 몇 px까지 보여줄지 (배너 구역)
-  max_tokens: 2000
+  top_px: 0              # 0 = 캡처된 페이지 전체를 분석 (1건 약 100원). 비용을 줄이려면 4000 같은 숫자로 (맨 위 배너 구역만, 약 40원)
+  max_tokens: 3000
   context_file: ai_context.md   # 셀로라바이 기준 (분석할 때 함께 전달)

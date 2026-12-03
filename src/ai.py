@@ -11,7 +11,8 @@ from pathlib import Path
 from PIL import Image
 
 PROMPT = """당신은 일본 Qoo10·라쿠텐 뷰티 시장을 잘 아는 한국인 이커머스 MD입니다.
-첨부한 이미지는 경쟁 브랜드「{brand}」의 {platform} 샵 페이지 상단을 위에서부터 순서대로 자른 캡처입니다 (수집일 {date}).
+첨부한 이미지는 경쟁 브랜드「{brand}」의 {platform} 샵 페이지를 위에서부터 순서대로 자른 캡처입니다 (수집일 {date}, {scope}).
+위쪽 배너 구역뿐 아니라 아래쪽 기획세트·상품 구성·가격대·쿠폰 안내까지 페이지 전체 흐름을 보고 판단하세요.
 페이지 제목: {title}
 맨 위에는 {platform} 사이트 공통 배너가 있을 수 있으니, 브랜드 자체 프로모션과 구분해서 보세요.
 
@@ -29,7 +30,8 @@ PROMPT = """당신은 일본 Qoo10·라쿠텐 뷰티 시장을 잘 아는 한국
     "기간": "배너에 적힌 기간",
     "할인·쿠폰": "할인율, 쿠폰 금액·조건",
     "사은품·특전": "증정품, 구매 금액별 혜택 등",
-    "대표 상품": "가장 밀고 있는 상품"
+    "대표 상품": "가장 밀고 있는 상품",
+    "페이지 구성": "위에서 아래로 어떤 순서로 무엇을 보여주는지 (예: 메인 배너 → 쿠폰 → 기획세트 → 랭킹 상품)"
   }},
   "banner": {{
     "메인 카피": ["배너의 핵심 일본어 카피 원문 1~3개"],
@@ -75,12 +77,15 @@ def analyze(imgs: list[Image.Image], meta: dict, cfg: dict, root: Path) -> dict:
     ctx_path = root / ac.get("context_file", "ai_context.md")
     context = ctx_path.read_text(encoding="utf-8") if ctx_path.exists() else "(정보 없음)"
     context = "\n".join(l for l in context.splitlines() if not l.startswith("#"))
-    pieces = split_top(imgs, ac.get("top_px", 4000))
-    text = PROMPT.format(context=context.strip(), **meta)
+    total = sum(im.height for im in imgs)
+    top = ac.get("top_px", 0) or total            # 0 = 캡처된 페이지 전체
+    pieces = split_top(imgs, top)
+    scope = f"페이지 전체 {total:,}px" if top >= total else f"맨 위 {top:,}px"
+    text = PROMPT.format(context=context.strip(), scope=scope, **meta)
     client = anthropic.Anthropic()
     resp = client.messages.create(
         model=ac.get("model", "claude-sonnet-5-5"),
-        max_tokens=ac.get("max_tokens", 2000),
+        max_tokens=ac.get("max_tokens", 3000),
         messages=[{"role": "user", "content": [_img_block(p) for p in pieces] + [{"type": "text", "text": text}]}],
     )
     raw = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
