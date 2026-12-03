@@ -57,6 +57,19 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 #lock{max-width:340px;margin:120px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
 #lock input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;margin:14px 0 8px}
 .err{color:#c92a2a;font-size:13px;min-height:18px}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;line-height:18px;text-align:center;margin-left:4px}
+.aibox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;font-size:13px}
+.aibox summary{cursor:pointer;font-weight:600;font-size:14px}
+.aibox h4{margin:14px 0 6px;font-size:13px;color:var(--sub);font-weight:600}
+.aibox ul{margin:4px 0;padding-left:18px}
+.aibox table{border-collapse:collapse;width:100%}
+.aibox td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top}
+.aibox td:first-child{color:var(--sub);width:110px;white-space:nowrap}
+.aiapply{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.aiapply > div{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fffafb}
+.jp{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--sel);border-radius:4px;padding:1px 6px;display:inline-block;margin:2px 0}
+.irow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.irow img{width:110px;height:70px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line)}
 .card{position:relative}
 .selmode .card .ck{display:flex}
 .ck{display:none;position:absolute;top:8px;left:8px;width:24px;height:24px;border-radius:6px;background:#fff;border:2px solid #bbb;align-items:center;justify-content:center;font-size:15px;color:#fff}
@@ -98,6 +111,7 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
     <div class="seg" id="tabs"></div>
     <span class="upd" id="upd"></span>
     <span id="runStat" style="font-size:12px"></span>
+    <button class="btn" id="aiBtn" onclick="openInbox()">🤖 결재함</button>
     <button class="btn on" onclick="openCollect()">📸 수집하기</button>
     <button class="btn" onclick="openBrands()">브랜드 관리</button>
     <button class="btn" id="selBtn" onclick="toggleSel()">선택 삭제</button>
@@ -172,6 +186,7 @@ function start(data) {
   $("#lock").hidden = true; $("#app").hidden = false;
   if (D.updated) $("#upd").textContent = "마지막 수집 " + D.updated.replace("T", " ").slice(0, 16);
   window.addEventListener("hashchange", render);
+  aiBadge();
   render();
 }
 
@@ -181,7 +196,9 @@ function caps(plat) { return D.captures.filter(c => plat === "all" || c.platform
 function href(...parts) { return "#/" + parts.map(enc).join("/"); }
 function thumb(c) { return c.thumb ? `style="background-image:url('${esc(c.thumb)}')"` : ""; }
 function card(c, link, title, sub, nodim, extra) {
-  const same = c.same_as ? `<span class="tag g">변화 없음</span>` : "";
+  const st = (c.ai || {}).status;
+  const same = (c.same_as ? `<span class="tag g">변화 없음</span>` : "") +
+    (st === "done" ? `<span class="tag" title="AI 분석 있음">🤖 분석</span>` : st === "pending" ? `<span class="tag g">🤖 결재 대기</span>` : "");
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
   return `<a class="card ${c.same_as && !nodim ? "dim" : ""} ${SEL.ids.has(c.id) ? "picked" : ""}" data-id="${esc(c.id)}" href="${link}"><span class="ck">✓</span>${extra || ""}<div class="th" ${thumb(c)}></div>
     <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div><div>${promo}${same}</div></div></a>`;
@@ -363,6 +380,7 @@ function viewCapture(c, r) {
       <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">원본 페이지 ↗</a>
       <button class="btn danger" onclick="requestDelete(['${esc(c.id)}'])">삭제</button>
     </div>
+    ${aiPanel(c)}
     <div class="cols">
       <div class="col">${cmp ? `<div class="cap">${bkey(cmp) !== mine ? esc(bname(c)) + " · " : ""}${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
       ${cmp ? `<div class="col"><div class="cap" style="display:flex;align-items:center;gap:8px"><span>${bkey(cmp) !== mine ? "<b>" + esc(bname(cmp)) + "</b> · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</span><span style="flex:1"></span><button class="btn" onclick="closeCmp()">✕ 비교 닫기</button></div>${pageHTML(cmp)}</div>` : ""}
@@ -400,6 +418,103 @@ function withDependents(ids) {
   for (const c of D.captures) if (c.same_as && out.has(c.same_as)) out.add(c.id);
   return out;
 }
+/* ── 🤖 AI 결재 ── */
+const AI_COST = 40;   // 캡처 1건 예상 비용(원, Sonnet 기준 대략)
+function aiLocal() { try { return JSON.parse(ls.get("pcAi") || "{}"); } catch (e) { return {}; } }
+function aiState(c) {
+  const loc = aiLocal()[c.id];
+  const st = (c.ai || {}).status;
+  if (loc && st !== "done" && st !== "error" && Date.now() - loc.t < 30 * 60e3) return loc.k;   // 방금 승인·반려한 것
+  return st || "";
+}
+function pendings() { return D.captures.filter(c => aiState(c) === "pending"); }
+function aiBadge() {
+  const n = pendings().length;
+  $("#aiBtn").innerHTML = "🤖 결재함" + (n ? `<span class="badge">${n}</span>` : "");
+}
+async function aiDecide(approve, dismiss) {
+  if (!approve.length && !dismiss.length) { toast("고른 캡처가 없어요"); return false; }
+  if (approve.length && !confirm(`${approve.length}건을 Claude로 분석할까요?\n예상 비용 약 ${(approve.length * AI_COST).toLocaleString()}원` +
+      (dismiss.length ? `\n(반려 ${dismiss.length}건)` : ""))) return false;
+  try {
+    await gh("actions/workflows/collect.yml/dispatches", {method: "POST",
+      body: JSON.stringify({ref: "main", inputs: {analyze: approve.join(","), dismiss: dismiss.join(",")}})});
+  } catch (e) { return false; }
+  const loc = aiLocal(), t = Date.now();
+  approve.forEach(id => loc[id] = {k: "analyzing", t});
+  dismiss.forEach(id => loc[id] = {k: "dismissed", t});
+  ls.set("pcAi", JSON.stringify(loc));
+  toast(approve.length ? `승인했어요. 2~3분 뒤 새로고침하면 분석 결과가 보여요.` : "반려했어요.", 6000);
+  if (approve.length) watchRun(t);
+  aiBadge();
+  return true;
+}
+function openInbox() {
+  const list = pendings();
+  const done = D.captures.filter(c => (c.ai || {}).status === "done").sort((a, b) => ((b.ai.at || "") > (a.ai.at || "") ? 1 : -1)).slice(0, 8);
+  $("#modal").innerHTML = `<div class="box" style="max-width:720px">
+    <div style="display:flex;align-items:center"><div style="font-weight:600;font-size:15px">🤖 AI 분석 결재함</div><span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button></div>
+    <p style="margin-top:8px">수집기가 분석할 만한 캡처만 골라 올렸어요. 승인한 것만 Claude가 분석해요 (1건 약 ${AI_COST}원).<br>
+      올리는 기준: 즐겨찾기 브랜드의 배너·행사가 바뀌었을 때, 다른 브랜드는 새 행사가 시작됐을 때.</p>
+    ${list.length ? `
+      <label style="font-size:13px;display:flex;gap:6px;align-items:center;margin:10px 0 2px"><input type="checkbox" checked onchange="document.querySelectorAll('.ichk').forEach(x=>x.checked=this.checked)" style="width:auto;margin:0">전체 선택</label>
+      ${list.map(c => `<div class="irow">
+        <input type="checkbox" class="ichk" value="${esc(c.id)}" checked style="width:auto;margin:0">
+        ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}
+        <div style="flex:1;min-width:0"><b>${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)} ${c.time}</span>
+          <div style="font-size:12px;color:var(--sub)">${esc((c.ai || {}).reason || "")}</div></div>
+        <a class="btn" href="${href(c.platform, "brand", bname(c), c.id)}" onclick="closeModal()">보기</a>
+      </div>`).join("")}
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn danger" onclick="inboxGo(false)">선택 반려</button>
+        <button class="btn on" onclick="inboxGo(true)">선택 승인 → 분석</button>
+      </div>` : `<div class="empty" style="padding:24px">결재 대기 중인 캡처가 없어요</div>`}
+    ${done.length ? `<h3 style="margin:22px 0 4px">최근 분석</h3>` + done.map(c => `<div class="irow">
+        ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}
+        <div style="flex:1;min-width:0"><b>${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)}</span>
+          <div style="font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc((c.ai.result || {}).summary || "")}</div></div>
+        <a class="btn" href="${href(c.platform, "brand", bname(c), c.id)}" onclick="closeModal()">보기</a></div>`).join("") : ""}
+  </div>`;
+  $("#modal").hidden = false;
+}
+async function inboxGo(approve) {
+  const ids = [...document.querySelectorAll(".ichk:checked")].map(x => x.value);
+  if (await aiDecide(approve ? ids : [], approve ? [] : ids)) { closeModal(); render(); }
+}
+function aiList(v) { return (Array.isArray(v) ? v : v ? [v] : []).map(x => `<li>${esc(x)}</li>`).join(""); }
+function aiPanel(c) {
+  const st = aiState(c), a = c.ai || {};
+  if (st === "done" && a.result) {
+    const R = a.result, O = R.overview || {}, B = R.banner || {}, E = R.evaluation || {};
+    return `<details class="aibox" open><summary>🤖 AI 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· ${esc((a.at || "").replace("T", " ").slice(0, 16))}</span></summary>
+      <p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
+      ${Object.keys(O).length ? `<h4>프로모션 개요</h4><table>${Object.entries(O).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
+      ${B["메인 카피"] || B["소구 포인트"] ? `<h4>배너 분석</h4>
+        <div>${(B["메인 카피"] || []).map(x => `<span class="jp">${esc(x)}</span>`).join(" ")}</div>
+        <div style="margin-top:6px">${(B["소구 포인트"] || []).map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+        ${B["디자인"] ? `<div style="margin-top:6px;color:var(--sub)">${esc(B["디자인"])}</div>` : ""}` : ""}
+      ${E["잘한 점"] || E["아쉬운 점"] ? `<h4>평가</h4><div class="cols" style="gap:20px">
+        <div class="col"><b>👍 잘한 점</b><ul>${aiList(E["잘한 점"])}</ul></div>
+        <div class="col"><b>🤔 아쉬운 점</b><ul>${aiList(E["아쉬운 점"])}</ul></div></div>` : ""}
+      ${(R.apply || []).length ? `<h4>셀로라바이 적용점</h4><div class="aiapply">${R.apply.map(x => `<div>
+        <b>${esc(x["제안"] || "")}</b><div style="color:var(--sub);margin:4px 0">${esc(x["이유"] || "")}</div>
+        <span class="tag g">난이도 ${esc(x["난이도"] || "-")}</span><span class="tag g">비용 ${esc(x["비용"] || "-")}</span></div>`).join("")}</div>` : ""}
+      <div style="text-align:right;margin-top:10px"><button class="btn" onclick="aiOne('${esc(c.id)}',true)">다시 분석 (약 ${AI_COST}원)</button></div>
+    </details>`;
+  }
+  if (st === "analyzing") return `<div class="aibox">🤖 분석 중이에요. 2~3분 뒤 새로고침하면 결과가 보여요.</div>`;
+  if (st === "pending") return `<div class="aibox" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span>🤖 <b>AI 분석 결재 대기</b> <span style="color:var(--sub)">· ${esc(a.reason || "")}</span></span><span style="flex:1"></span>
+      <button class="btn danger" onclick="aiOne('${esc(c.id)}',false)">반려</button>
+      <button class="btn on" onclick="aiOne('${esc(c.id)}',true)">승인 → 분석 (약 ${AI_COST}원)</button></div>`;
+  return `<div class="aibox" style="display:flex;align-items:center;gap:10px">
+      <span style="color:var(--sub)">${st === "error" ? "⚠ 지난 분석이 실패했어요: " + esc(a.error || "") : "🤖 이 캡처는 아직 AI 분석이 없어요."}</span><span style="flex:1"></span>
+      <button class="btn" onclick="aiOne('${esc(c.id)}',true)">AI 분석 요청 (약 ${AI_COST}원)</button></div>`;
+}
+async function aiOne(id, approve) {
+  if (await aiDecide(approve ? [id] : [], approve ? [] : [id])) { const y = scrollY; render(); scrollTo(0, y); }
+}
+
 function applyPending() {
   const p = pending(), now = Date.now(), keep = {};
   const exists = new Set(D.captures.map(c => c.id));

@@ -4,3 +4,4 @@ Pillow>=10
 google-api-python-client>=2.100
 google-auth>=2.20
 cryptography>=42
+anthropic>=0.40

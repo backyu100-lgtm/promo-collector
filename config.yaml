@@ -28,3 +28,10 @@ capture:
   top_px: 4000
   top_sensitivity: 0.001 # 상단 비교 민감도: 띠 하나에서 0.1% 이상 픽셀이 달라지면 '바뀜' (작을수록 예민)
   unchanged_ratio: 0.95
+
+# AI 분석 (Claude) — 결재함에서 승인한 캡처만 분석해요
+ai:
+  model: claude-sonnet-5-5
+  top_px: 4000           # 페이지 맨 위 몇 px까지 보여줄지 (배너 구역)
+  max_tokens: 2000
+  context_file: ai_context.md   # 셀로라바이 기준 (분석할 때 함께 전달)

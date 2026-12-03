@@ -13,6 +13,14 @@ on:
         description: "삭제할 캡처 id (뷰어의 삭제 버튼이 자동으로 채움)"
         required: false
         default: ""
+      analyze:
+        description: "AI 분석 승인한 캡처 id (뷰어 결재함이 자동으로 채움)"
+        required: false
+        default: ""
+      dismiss:
+        description: "AI 분석 반려한 캡처 id (뷰어 결재함이 자동으로 채움)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -38,21 +46,26 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
       - name: 설치
         env:
-          IN_DELETE: ${{ inputs.delete }}
+          SKIP_BROWSER: ${{ inputs.delete }}${{ inputs.analyze }}${{ inputs.dismiss }}
         run: |
           pip install -q -r requirements.txt
-          if [ -z "$IN_DELETE" ]; then python -m playwright install --with-deps chromium; fi
+          if [ -z "$SKIP_BROWSER" ]; then python -m playwright install --with-deps chromium; fi
       - name: 수집
         env:
           DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           IN_DELETE: ${{ inputs.delete }}
           IN_ONLY: ${{ inputs.only }}
+          IN_ANALYZE: ${{ inputs.analyze }}
+          IN_DISMISS: ${{ inputs.dismiss }}
         run: |
           if [ -n "$IN_DELETE" ]; then
             python collector.py --delete "$IN_DELETE"
+          elif [ -n "$IN_ANALYZE$IN_DISMISS" ]; then
+            python collector.py --analyze "$IN_ANALYZE" --dismiss "$IN_DISMISS"
           elif [ -n "$IN_ONLY" ]; then
             python collector.py --only "$IN_ONLY"
           else
@@ -62,11 +75,12 @@ jobs:
         if: always()
         env:
           IN_DELETE: ${{ inputs.delete }}
+          IN_AI: ${{ inputs.analyze }}${{ inputs.dismiss }}
         run: |
           git config user.name "promo-collector-bot"
           git config user.email "actions@users.noreply.github.com"
           git add -A docs
-          MSG="📸 프로모션 수집"; [ -n "$IN_DELETE" ] && MSG="🗑 캡처 삭제"
+          MSG="📸 프로모션 수집"; [ -n "$IN_DELETE" ] && MSG="🗑 캡처 삭제"; [ -n "$IN_AI" ] && MSG="🤖 AI 결재 처리"
           git commit -m "$MSG $(TZ=Asia/Seoul date '+%F %H:%M')" || exit 0
           for i in 1 2 3; do
             git pull --rebase -X theirs origin main && git push && exit 0

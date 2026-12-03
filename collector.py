@@ -26,6 +26,7 @@ from playwright.sync_api import sync_playwright
 
 from src import drive as drv
 from src import vault
+from src import ai as aimod
 
 ROOT = Path(__file__).parent
 DOCS = ROOT / "docs"
@@ -312,6 +313,8 @@ def main():
     ap.add_argument("--only", help="브랜드 id (쉼표로 여러 개)")
     ap.add_argument("--platform", help="qoo10 / rakuten")
     ap.add_argument("--delete", help="삭제할 캡처 id (쉼표로 여러 개)")
+    ap.add_argument("--analyze", help="AI 분석 승인된 캡처 id (쉼표로 여러 개)")
+    ap.add_argument("--dismiss", help="AI 분석 반려할 캡처 id (쉼표로 여러 개)")
     args = ap.parse_args()
 
     cfg = load_config()
@@ -324,6 +327,10 @@ def main():
 
     if args.delete:
         delete({x.strip() for x in args.delete.split(",") if x.strip()}, data, drive)
+        save_data(data, cfg, pw)
+        return
+    if args.analyze or args.dismiss:
+        run_ai(args, data, cfg, drive)
         save_data(data, cfg, pw)
         return
 
@@ -387,6 +394,10 @@ def main():
                "links": info["links"], "hashes": r["hashes"]}
         d = get_drive()
         same, why = unchanged(prev, rec, imgs, d, cc) if prev else (False, "첫 수집")
+        rec["change"] = "변화 없음" if same else why
+        reason = None if same else propose(rec, b, why)
+        if reason:
+            rec["ai"] = {"status": "pending", "reason": reason}
         if same:
             rec["same_as"] = prev.get("same_as") or prev["id"]
             rec["tiles"], rec["thumb"] = prev["tiles"], prev["thumb"]
@@ -418,6 +429,11 @@ def main():
 
     results, failed = [], []
     for job, (rec, line) in zip(jobs, outs):
+        if rec and (rec.get("ai") or {}).get("status") == "pending":
+            line += " · 🤖 AI 결재 올림"
+            for old in data["captures"]:   # 같은 브랜드의 더 오래된 결재는 자동으로 내림
+                if old["platform"] == rec["platform"] and old["brand"] == rec["brand"] and (old.get("ai") or {}).get("status") == "pending":
+                    old["ai"] = {"status": "dismissed", "reason": "더 최근 캡처로 대체"}
         print(f"▶ {job['label']} / {job['brand']['name']} … {line}")
         if rec:
             data["captures"].append(rec)
@@ -430,6 +446,51 @@ def main():
     print(f"\n완료: {len(results)}개 수집, 실패 {len(failed)}개 {failed if failed else ''} · 전체 {time.time() - t0:.0f}초")
     if not results:
         sys.exit(1)
+
+
+def propose(rec: dict, brand: dict, why: str) -> str | None:
+    """모든 캡처를 분석하지 않고, 볼 만한 것만 결재함에 올린다."""
+    promo = rec["promo"]
+    if brand.get("fav") and why in ("첫 수집", "상단 배너 바뀜", "행사 분류 바뀜"):
+        return f"즐겨찾기 브랜드 · {why}" + (f" ({promo})" if promo != "상시" else "")
+    if why == "행사 분류 바뀜" and promo != "상시":
+        return f"새 행사 시작: {promo}"
+    return None
+
+
+def run_ai(args, data: dict, cfg: dict, drive) -> None:
+    ids = lambda v: {x.strip() for x in (v or "").split(",") if x.strip()}
+    by_id = {c["id"]: c for c in data["captures"]}
+    for cid in ids(args.dismiss):
+        if cid in by_id:
+            by_id[cid]["ai"] = {**(by_id[cid].get("ai") or {}), "status": "dismissed", "reason": "반려"}
+            print(f"✋ 반려: {cid}")
+    todo = [by_id[c] for c in ids(args.analyze) if c in by_id]
+    if not todo:
+        return
+    if not aimod.available():
+        print("⚠ ANTHROPIC_API_KEY가 없어서 분석하지 못했어요")
+        for c in todo:
+            c["ai"] = {**(c.get("ai") or {}), "status": "error", "error": "ANTHROPIC_API_KEY 없음"}
+        return
+    names = {(k, b["id"]): b["name"] for k, p in cfg["platforms"].items() for b in p["brands"]}
+    total_in = total_out = 0
+    for c in todo:
+        label = f"{names.get((c['platform'], c['brand']), c['brand'])} {c['date']} {c['time']}"
+        try:
+            imgs = load_tiles(c, drive)
+            if not imgs:
+                raise RuntimeError("캡처 이미지를 불러오지 못함")
+            out = aimod.analyze(imgs, {"brand": names.get((c["platform"], c["brand"]), c["brand"]),
+                                       "platform": cfg["platforms"][c["platform"]]["label"],
+                                       "date": c["date"], "title": c.get("title", "")}, cfg, ROOT)
+            c["ai"] = {**(c.get("ai") or {}), "status": "done", "at": dt.datetime.now(KST).isoformat(timespec="minutes"), **out}
+            total_in += out["tokens"]["in"]; total_out += out["tokens"]["out"]
+            print(f"🤖 분석 완료: {label} (토큰 {out['tokens']['in']}+{out['tokens']['out']})")
+        except Exception as e:
+            c["ai"] = {**(c.get("ai") or {}), "status": "error", "error": (str(e).splitlines() or ["오류"])[0][:200]}
+            print(f"⚠ 분석 실패: {label} — {c['ai']['error']}")
+    print(f"사용 토큰 합계: 입력 {total_in} · 출력 {total_out}")
 
 
 def capture_worker(jobs: list[dict], cc: dict, tmpdir: str) -> list[dict]:
