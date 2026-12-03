@@ -625,6 +625,10 @@ async function gh(path, opt = {}) {
 }
 
 /* ── 수집하기 ── */
+function activeCount() {
+  const P = (LIVE && LIVE.platforms) || D.platforms || {};
+  return Object.values(P).reduce((n, p) => n + p.brands.filter(b => b.active !== false).length, 0);
+}
 function openCollect() {
   const r = parse();
   const cur = r.tab === "brand" && r.key ? D.captures.find(c => c.brand === r.key) : null;
@@ -632,8 +636,8 @@ function openCollect() {
     <div style="font-weight:600;font-size:15px">📸 지금 수집하기</div>
     <p style="margin-top:10px">매일 오전 10:23에 자동으로 수집돼요. 행사가 바뀐 날처럼 바로 보고 싶을 때 쓰세요. 브랜드 5개 기준 3~5분 걸려요.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-      <button class="btn on" onclick="runCollect('')">전체 브랜드 수집</button>
-      ${cur ? `<button class="btn" onclick="runCollect('${esc(cur.brand)}', '${esc(bname(cur))}')">${esc(bname(cur))}만 수집</button>` : ""}
+      <button class="btn on" onclick="runCollect('')">전체 ${activeCount()}개 브랜드 수집</button>
+      ${cur ? `<button class="btn" onclick="runCollect('${esc(cur.brand)}', '${esc(bname(cur))}')">${esc(bname(cur))} 1개만 수집</button>` : ""}
       <span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button>
     </div></div>`;
   $("#modal").hidden = false;
@@ -644,9 +648,11 @@ async function runCollect(only, label) {
       body: JSON.stringify({ref: "main", inputs: {only: only || ""}})});
   } catch (e) { return; }
   closeModal();
-  toast(`${label || "전체 브랜드"} 수집을 시작했어요.`);
+  RUN_LABEL = only ? `${label || only} 1개` : `전체 ${activeCount()}개`;
+  toast(`${RUN_LABEL} 수집을 시작했어요.`);
   watchRun(Date.now());
 }
+let RUN_LABEL = "";
 async function watchRun(since) {
   const st = $("#runStat");
   st.innerHTML = `<span class="tag">수집 준비 중…</span>`;
@@ -658,9 +664,9 @@ async function watchRun(since) {
       run = (j.workflow_runs || []).find(x => new Date(x.created_at).getTime() > since - 60000);
     } catch (e) { st.textContent = ""; return; }
     if (!run) continue;
-    if (run.status !== "completed") { st.innerHTML = `<span class="tag">수집 중…</span>`; continue; }
+    if (run.status !== "completed") { st.innerHTML = `<span class="tag">${esc(RUN_LABEL)} 수집 중…</span>`; continue; }
     if (run.conclusion === "success") {
-      st.innerHTML = `<span class="tag">수집 완료</span>`;
+      st.innerHTML = `<span class="tag">${esc(RUN_LABEL)} 수집 완료</span>`;
       toast("수집이 끝났어요. 1분쯤 뒤 새로고침하면 보여요.", 8000);
     } else {
       st.innerHTML = `<a class="tag" style="background:#fde8e8;color:#c92a2a" href="${run.html_url}" target="_blank" rel="noopener">수집 실패 — 기록 보기</a>`;
