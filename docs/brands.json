@@ -236,6 +236,12 @@
      "name": "바이오힐보",
      "url": "https://www.rakuten.co.jp/biohealboh/",
      "active": true
+    },
+    {
+     "id": "lalogiquejapan",
+     "name": "셀로라바이(나)",
+     "url": "https://www.rakuten.co.jp/lalogiquejapan/",
+     "active": true
     }
    ]
   }
