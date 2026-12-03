@@ -314,6 +314,7 @@ def main():
     ap.add_argument("--only", help="브랜드 id (쉼표로 여러 개)")
     ap.add_argument("--platform", help="qoo10 / rakuten")
     ap.add_argument("--delete", help="삭제할 캡처 id (쉼표로 여러 개)")
+    ap.add_argument("--auto", action="store_true", help="예약 실행: 오늘 이미 자동 수집했으면 건너뜀")
     ap.add_argument("--analyze", help="AI 분석 승인된 캡처 id (쉼표로 여러 개)")
     ap.add_argument("--dismiss", help="AI 분석 반려할 캡처 id (쉼표로 여러 개)")
     args = ap.parse_args()
@@ -337,6 +338,10 @@ def main():
 
     now = dt.datetime.now(KST)
     today, stamp = now.strftime("%Y-%m-%d"), now.strftime("%Y%m%d-%H%M%S")
+    marker = DOCS / "data" / "auto_last.txt"
+    if args.auto and marker.exists() and marker.read_text().strip() == today:
+        print(f"오늘({today}) 자동 수집은 이미 끝났어요 — 건너뜀")
+        return
     only = set(args.only.split(",")) if args.only else None
     tmp = Path(tempfile.mkdtemp())
 
@@ -444,6 +449,8 @@ def main():
             failed.append(job["brand"]["name"])
 
     save_data(data, cfg, pw)
+    if args.auto and results:
+        marker.write_text(today)
     shutil.rmtree(tmp, ignore_errors=True)
     print(f"\n완료: {len(results)}개 수집, 실패 {len(failed)}개 {failed if failed else ''} · 전체 {time.time() - t0:.0f}초")
     if not results:

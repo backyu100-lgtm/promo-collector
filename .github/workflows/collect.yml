@@ -2,7 +2,11 @@ name: 프로모션 수집
 
 on:
   schedule:
-    - cron: "23 1 * * *"      # 매일 한국시간 오전 10:23
+    # 매일 한국시간 10:23 · 11:53 · 13:23 (GitHub가 예약 실행을 가끔 건너뛰어서 예비 시간 2번 더)
+    # 하루에 한 번만 실제로 수집하고, 이미 수집했으면 나머지는 바로 끝남
+    - cron: "23 1 * * *"
+    - cron: "53 2 * * *"
+    - cron: "23 4 * * *"
   workflow_dispatch:          # Actions 탭에서 수동 실행
     inputs:
       only:
@@ -68,6 +72,8 @@ jobs:
             python collector.py --analyze "$IN_ANALYZE" --dismiss "$IN_DISMISS"
           elif [ -n "$IN_ONLY" ]; then
             python collector.py --only "$IN_ONLY"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            python collector.py --auto
           else
             python collector.py
           fi
