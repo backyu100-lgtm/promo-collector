@@ -131,7 +131,7 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 
 <script>
 let D = null, BRAND = {}, PLAT = {};
-const TABS = {brand: "브랜드별", promo: "행사별", date: "날짜별"};
+const TABS = {"new": "🆕 새 프로모션", brand: "브랜드별", promo: "행사별", date: "날짜별"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc = encodeURIComponent;
@@ -198,18 +198,18 @@ const plabel = k => (PLAT[k] || {}).label || k;
 function caps(plat) { return D.captures.filter(c => plat === "all" || c.platform === plat); }
 function href(...parts) { return "#/" + parts.map(enc).join("/"); }
 function thumb(c) { return c.thumb ? `style="background-image:url('${esc(c.thumb)}')"` : ""; }
-function card(c, link, title, sub, nodim, extra) {
+function card(c, link, title, sub, nodim, extra, body) {
   const st = (c.ai || {}).status;
   const same = (c.same_as ? `<span class="tag g">변화 없음</span>` : "") +
     (st === "done" ? `<span class="tag" title="AI 분석 있음">🤖 분석</span>` : st === "pending" ? `<span class="tag g">🤖 결재 대기</span>` : "");
   const promo = c.promo && c.promo !== "상시" ? `<span class="tag">${esc(c.promo)}</span>` : `<span class="tag g">상시</span>`;
   return `<a class="card ${c.same_as && !nodim ? "dim" : ""} ${SEL.ids.has(c.id) ? "picked" : ""}" data-id="${esc(c.id)}" href="${link}"><span class="ck">✓</span>${extra || ""}<div class="th" ${thumb(c)}></div>
-    <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div><div>${promo}${same}</div></div></a>`;
+    <div class="b"><div class="t">${esc(title)}</div><div class="s">${esc(sub)}</div>${body || `<div>${promo}${same}</div>`}</div></a>`;
 }
 
 function parse() {
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
-  const plat = p[0] || "all", tab = TABS[p[1]] ? p[1] : "brand";
+  const plat = p[0] || "all", tab = TABS[p[1]] ? p[1] : "new";
   return {plat, tab, key: p[2], id: p[3]};
 }
 
@@ -235,9 +235,9 @@ function render() {
     html = c ? viewCapture(c, r) : `<div class="empty">캡처를 찾을 수 없어요</div>`;
   } else if (r.key) {
     cr.push(`<span>${esc(keyLabel(r, list))}</span>`);
-    html = ({brand: brandPage, promo: promoPage, date: datePage})[r.tab](r, list);
+    html = ({"new": newIndex, brand: brandPage, promo: promoPage, date: datePage})[r.tab](r, list);
   } else {
-    html = ({brand: brandIndex, promo: promoIndex, date: dateIndex})[r.tab](r, list);
+    html = ({"new": newIndex, brand: brandIndex, promo: promoIndex, date: dateIndex})[r.tab](r, list);
   }
   $("#crumb").innerHTML = cr.join(`<span class="sep">›</span>`);
   $("#main").innerHTML = html;
@@ -251,6 +251,7 @@ function render() {
 function keyLabel(r, list) {
   if (r.tab === "brand") { const c = D.captures.find(x => bkey(x) === norm(r.key) || x.brand === r.key); return c ? bname(c) : r.key; }
   if (r.tab === "date") return fmtDate(r.key);
+  if (r.tab === "new") return "최근 " + NEW_DAYS + "일";
   return r.key;
 }
 // 플랫폼이 달라도 이름이 같으면 같은 브랜드로 묶는다 (띄어쓰기·대소문자 무시)
@@ -291,6 +292,44 @@ function brandPage(r, list) {
       `<h3>${m.replace("-", "년 ")}월</h3><div class="grid">` +
       cs.map(c => card(c, href(r.plat, "brand", r.key, c.id), `${fmtDate(c.date)} ${c.time}`, plabel(c.platform))).join("") + `</div>`).join("")
   ).join("");
+}
+
+/* ── 🆕 새 프로모션 (첫 화면): 최근 며칠 사이 새 행사가 시작됐거나 배너가 바뀐 것만 ── */
+let NEW_DAYS = 7;
+function changeOf(c) {
+  if (c.same_as) return null;
+  const hist = D.captures.filter(x => x.platform === c.platform && x.brand === c.brand && !x.same_as);
+  const prev = hist[hist.indexOf(c) + 1];            // 바로 전 수집 (최신순 정렬이라 다음 칸)
+  if (!prev) return null;                             // 첫 수집은 '새로 뜬 것'이 아니라 기준점
+  if ((prev.promo || "상시") !== (c.promo || "상시")) return {k: "promo", from: prev.promo || "상시"};
+  if (c.change === "상단 배너 바뀜") return {k: "banner"};
+  return null;
+}
+function newIndex(r, list) {
+  const since = new Date(Date.now() - NEW_DAYS * 864e5 + 9 * 3600e3).toISOString().slice(0, 10);
+  const items = list.filter(c => c.date >= since).map(c => [c, changeOf(c)]).filter(([, ch]) => ch);
+  const days = [3, 7, 30].map(d => `<a class="${NEW_DAYS === d ? "on" : ""}" href="javascript:void 0" onclick="NEW_DAYS=${d};render()">${d}일</a>`).join("");
+  const head = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">
+      <h2 style="margin:0">새로 뜬 프로모션</h2><div class="seg">${days}</div>
+      <span style="color:var(--sub);font-size:13px">새 행사가 시작됐거나 상단 배너가 바뀐 브랜드만 모았어요</span></div>`;
+  if (!items.length) return head + `<div class="empty">최근 ${NEW_DAYS}일 동안 새로 바뀐 프로모션이 없어요.<br><a href="${href(r.plat, "brand")}" style="color:var(--acc)">브랜드별로 전체 보기 ›</a></div>`;
+  const byDate = group(items, ([c]) => c.date);
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const yest = new Date(Date.now() - 864e5 + 9 * 3600e3).toISOString().slice(0, 10);
+  const cardOf = ([c, ch]) => {
+    const tag = ch.k === "promo"
+      ? `<div style="font-size:12px;margin-top:2px"><span class="tag g">${esc(ch.from)}</span>→ <span class="tag">${esc(c.promo || "상시")}</span></div>`
+      : `<div style="font-size:12px;margin-top:2px"><span class="tag g">🖼 배너 교체</span></div>`;
+    return card(c, href(r.plat, "new", "recent", c.id), (isFav(c) ? "★ " : "") + bname(c),
+      `${r.plat === "all" ? plabel(c.platform) + " · " : ""}${c.time}`, true, "", tag);
+  };
+  return head + Object.entries(byDate).map(([d, xs]) => {
+    xs.sort((a, b) => isFav(b[0]) - isFav(a[0]) || (a[1].k === "promo" ? -1 : 1));
+    const np = xs.filter(x => x[1].k === "promo"), nb = xs.filter(x => x[1].k === "banner");
+    return `<h3>${d === today ? "오늘 · " : d === yest ? "어제 · " : ""}${fmtDate(d)}</h3>` +
+      (np.length ? `<div style="font-size:13px;font-weight:600;margin:6px 0 8px">🆕 새 행사 시작 ${np.length}</div><div class="grid">${np.map(cardOf).join("")}</div>` : "") +
+      (nb.length ? `<div style="font-size:13px;font-weight:600;margin:14px 0 8px">🖼 배너만 교체 ${nb.length}</div><div class="grid">${nb.map(cardOf).join("")}</div>` : "");
+  }).join("");
 }
 
 /* ── 행사별 ── */
