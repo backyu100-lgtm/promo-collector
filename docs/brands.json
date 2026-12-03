@@ -183,7 +183,8 @@
      "id": "celorajp",
      "name": "셀로라바이(나)",
      "url": "https://m.qoo10.jp/shop/celorajp",
-     "active": true
+     "active": true,
+     "fav": true
     }
    ]
   },
@@ -243,7 +244,8 @@
      "id": "lalogiquejapan",
      "name": "셀로라바이(나)",
      "url": "https://www.rakuten.co.jp/lalogiquejapan/",
-     "active": true
+     "active": true,
+     "fav": true
     }
    ]
   }
