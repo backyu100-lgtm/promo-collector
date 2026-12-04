@@ -71,6 +71,11 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .aiapply{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
 .aiapply > div{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fffafb}
 .jp{font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--sel);border-radius:4px;padding:1px 6px;display:inline-block;margin:2px 0}
+.arow{display:flex;gap:14px;padding:14px;border-top:1px solid var(--line);color:inherit}
+.arow:first-child{border-top:none}
+.arow:hover{background:#fafaf8}
+.arow img{width:150px;height:110px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line);flex:none}
+.arow .sm{font-size:13px;line-height:1.6;margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .irow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .irow img{width:110px;height:70px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line)}
 .card{position:relative}
@@ -131,7 +136,7 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 
 <script>
 let D = null, BRAND = {}, PLAT = {};
-const TABS = {"new": "🆕 새 프로모션", brand: "브랜드별", promo: "행사별", date: "날짜별"};
+const TABS = {"new": "🆕 새 프로모션", ai: "🤖 AI 분석", brand: "브랜드별", promo: "행사별", date: "날짜별"};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const enc = encodeURIComponent;
@@ -236,9 +241,9 @@ function render() {
     html = c ? viewCapture(c, r) : `<div class="empty">캡처를 찾을 수 없어요</div>`;
   } else if (r.key) {
     cr.push(`<span>${esc(keyLabel(r, list))}</span>`);
-    html = ({"new": newIndex, brand: brandPage, promo: promoPage, date: datePage})[r.tab](r, list);
+    html = ({"new": newIndex, ai: aiIndex, brand: brandPage, promo: promoPage, date: datePage})[r.tab](r, list);
   } else {
-    html = ({"new": newIndex, brand: brandIndex, promo: promoIndex, date: dateIndex})[r.tab](r, list);
+    html = ({"new": newIndex, ai: aiIndex, brand: brandIndex, promo: promoIndex, date: dateIndex})[r.tab](r, list);
   }
   $("#crumb").innerHTML = cr.join(`<span class="sep">›</span>`);
   $("#main").innerHTML = html;
@@ -253,6 +258,7 @@ function keyLabel(r, list) {
   if (r.tab === "brand") { const c = D.captures.find(x => bkey(x) === norm(r.key) || x.brand === r.key); return c ? bname(c) : r.key; }
   if (r.tab === "date") return fmtDate(r.key);
   if (r.tab === "new") return "최근 " + NEW_DAYS + "일";
+  if (r.tab === "ai") return "분석 목록";
   return r.key;
 }
 // 플랫폼이 달라도 이름이 같으면 같은 브랜드로 묶는다 (띄어쓰기·대소문자 무시)
@@ -332,6 +338,53 @@ function newIndex(r, list) {
       (nb.length ? `<div style="font-size:13px;font-weight:600;margin:14px 0 8px">🖼 배너만 교체 ${nb.length}</div><div class="grid">${nb.map(cardOf).join("")}</div>` : "");
   }).join("");
 }
+
+/* ── 🤖 AI 분석 모아보기 ── */
+let AI_F = {kind: "all", q: ""};
+function aiIndex(r, list) {
+  const has = c => (c.gem || {}).status === "done" || (c.ai || {}).status === "done";
+  const at = c => [(c.ai || {}).status === "done" ? c.ai.at : "", (c.gem || {}).status === "done" ? c.gem.at : ""].sort().pop() || "";
+  let items = list.filter(has);
+  const total = items.length, deepN = items.filter(c => (c.ai || {}).status === "done").length;
+  if (AI_F.kind === "deep") items = items.filter(c => (c.ai || {}).status === "done");
+  if (AI_F.kind === "fav") items = items.filter(isFav);
+  const q = AI_F.q.trim().toLowerCase();
+  if (q) items = items.filter(c => (bname(c) + " " + JSON.stringify((c.gem || {}).result || {}) + JSON.stringify((c.ai || {}).result || {})).toLowerCase().includes(q));
+  items.sort((a, b) => at(b).localeCompare(at(a)));
+  const chip = (k, l) => `<a class="${AI_F.kind === k ? "on" : ""}" href="javascript:void 0" onclick="AI_F.kind='${k}';render()">${l}</a>`;
+  const head = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <h2 style="margin:0">AI 분석 모아보기</h2>
+      <div class="seg">${chip("all", "전체 " + total)}${chip("deep", "🧠 심층 " + deepN)}${chip("fav", "★ 즐겨찾기")}</div>
+      <input id="aiq" placeholder="브랜드·내용 검색 (예: 福袋, 쿠폰)" value="${esc(AI_F.q)}" style="max-width:240px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:13px">
+    </div>`;
+  if (!total) return head + `<div class="empty">아직 AI 분석한 캡처가 없어요.<br>🤖 결재함에서 기본 분석을 돌리거나, 캡처 화면에서 분석을 요청해 보세요.</div>`;
+  if (!items.length) return head + `<div class="empty">조건에 맞는 분석이 없어요</div>`;
+  return head + `<div class="list">` + items.map(c => {
+    const g = (c.gem || {}).status === "done" ? c.gem.result || {} : null;
+    const d = (c.ai || {}).status === "done" ? c.ai.result || {} : null;
+    const R = d || g || {}, O = (g || {}).overview || {};
+    const firstApply = ((d || {})["셀로라바이 실행안"] || [])[0]?.["제목"] || ((g || {}).apply || [])[0]?.["제안"] || "";
+    return `<a class="arow" href="${href(r.plat, "ai", "list", c.id)}">
+      ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}
+      <div style="flex:1;min-width:0">
+        <div><b>${isFav(c) ? "★ " : ""}${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)} ${c.time}</span>
+          ${g ? `<span class="tag">🤖 기본</span>` : ""}${d ? `<span class="tag">🧠 심층</span>` : ""}
+          ${c.promo && c.promo !== "상시" ? `<span class="tag g">${esc(c.promo)}</span>` : ""}</div>
+        <div class="sm">${esc(R.summary || "")}</div>
+        <div style="font-size:12px;color:var(--sub)">
+          ${O["할인·쿠폰"] && O["할인·쿠폰"] !== "확인 안 됨" ? `💰 ${esc(O["할인·쿠폰"])}　` : ""}
+          ${O["사은품·특전"] && O["사은품·특전"] !== "확인 안 됨" ? `🎁 ${esc(O["사은품·특전"])}　` : ""}
+          ${firstApply ? `<span style="color:var(--acc)">💡 ${esc(firstApply)}</span>` : ""}</div>
+      </div></a>`;
+  }).join("") + `</div>`;
+}
+document.addEventListener("input", e => {
+  if (e.target.id !== "aiq") return;
+  AI_F.q = e.target.value;
+  const pos = e.target.selectionStart;
+  render();
+  const n = $("#aiq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+});
 
 /* ── 행사별 ── */
 function promoIndex(r, list) {
