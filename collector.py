@@ -484,12 +484,31 @@ def ai_meta(c: dict, cfg: dict) -> dict:
             "bands": c.get("product_bands") or regions.product_bands(c.get("links", []), c["height"], c["platform"])}
 
 
+def push_progress(note: str) -> None:
+    """분석 도중 결과를 GitHub에 올려 뷰어에서 바로 보이게 (Actions에서만)."""
+    if not os.environ.get("PUSH_PROGRESS"):
+        return
+    import subprocess
+    cmds = [["git", "add", "-A", "docs"],
+            ["git", "-c", "user.name=promo-collector-bot", "-c", "user.email=actions@users.noreply.github.com",
+             "commit", "-q", "-m", f"🤖 AI 분석 진행 {note}"],
+            ["git", "pull", "-q", "--rebase", "-X", "theirs", "origin", "main"],
+            ["git", "push", "-q"]]
+    for c in cmds:
+        if subprocess.run(c, cwd=ROOT, capture_output=True).returncode != 0 and c[1] != "commit":
+            print(f"    (중간 업로드 실패: {' '.join(c[:2])})", flush=True)
+            return
+    print(f"    ⬆ 중간 결과 올림 ({note})", flush=True)
+
+
 def gemini_one(c: dict, imgs: list[Image.Image], cfg: dict) -> str:
-    """Gemini 기본 분석 1건. 결과는 c['gem']에 저장."""
+    """Gemini 기본 분석 1건. 결과는 c['gem']에 저장. 한도 소진이면 QuotaExhausted를 그대로 던짐."""
     try:
         out = aimod.basic(imgs, ai_meta(c, cfg), cfg, ROOT)
         c["gem"] = {"status": "done", "at": dt.datetime.now(KST).isoformat(timespec="minutes"), **out}
         return "🤖 Gemini 기본 분석 완료"
+    except aimod.QuotaExhausted:
+        raise
     except Exception as e:
         c["gem"] = {"status": "error", "error": (str(e).splitlines() or ["오류"])[0][:200]}
         return f"⚠ Gemini 분석 실패: {c['gem']['error']}"
@@ -505,22 +524,27 @@ def run_ai(args, data: dict, cfg: dict, drive, save=None) -> None:
             print(f"✋ 심층 분석 반려: {cid}")
     top = cfg.get("ai", {}).get("top_px", 0)
 
-    # Gemini 기본 분석 (무료) — 여러 건이면 10건마다 중간 저장
-    gl = ids(args.gemini)
+    # Gemini 기본 분석 (무료) — 여러 건이면 5건마다 중간 결과를 올림
+    gl = [c for c in ids(args.gemini) if c in by_id]
+    if gl and not aimod.has_gemini():
+        print("⚠ GEMINI_API_KEY가 없어서 기본 분석을 못 했어요")
+        for cid in gl:
+            by_id[cid]["gem"] = {"status": "error", "error": "GEMINI_API_KEY 없음"}
+        gl = []
     if len(gl) > 1:
-        print(f"🤖 Gemini 기본 분석 {len(gl)}건 시작")
+        print(f"🤖 Gemini 기본 분석 {len(gl)}건 시작", flush=True)
     for n, cid in enumerate(gl, 1):
-        if save and n > 1 and n % 10 == 1:
-            save()
-        c = by_id.get(cid)
-        if not c:
-            continue
-        if not aimod.has_gemini():
-            c["gem"] = {"status": "error", "error": "GEMINI_API_KEY 없음"}
-            print("⚠ GEMINI_API_KEY가 없어서 기본 분석을 못 했어요")
-            continue
+        c = by_id[cid]
         imgs = load_tiles(c, drive, top)
-        print(f"{gemini_one(c, imgs, cfg) if imgs else '⚠ 캡처 이미지를 불러오지 못함'}: {label(c)}")
+        try:
+            line = gemini_one(c, imgs, cfg) if imgs else "⚠ 캡처 이미지를 불러오지 못함"
+        except aimod.QuotaExhausted as e:
+            print(f"⛔ {e} — {n - 1}/{len(gl)}건까지 하고 멈춤. 남은 건은 다시 버튼을 누르면 이어서 해요", flush=True)
+            break
+        print(f"[{n}/{len(gl)}] {line}: {label(c)}", flush=True)
+        if save and len(gl) > 1 and n % 5 == 0 and n < len(gl):
+            save()
+            push_progress(f"{n}/{len(gl)}")
 
     # Claude 심층 분석 (유료)
     todo = [by_id[c] for c in ids(args.analyze) if c in by_id]

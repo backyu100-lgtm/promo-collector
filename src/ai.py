@@ -82,6 +82,10 @@ DEEP = COMMON + """
 카피 해부는 2~4개, 실행안은 2~3개."""
 
 
+class QuotaExhausted(RuntimeError):
+    """무료 한도 소진 — 남은 건은 건드리지 않고 멈춘다."""
+
+
 def _jpeg(im: Image.Image) -> bytes:
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=85)
@@ -150,17 +154,23 @@ def basic(imgs, meta, cfg, root) -> dict:
     parts = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(_jpeg(p)).decode()}} for p in pieces]
     parts.append({"text": text})
     body = {"contents": [{"parts": parts}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
-    for attempt in range(4):              # 무료 등급 속도 제한(429) 대비 재시도
+    for attempt in range(3):
         r = requests.post(url, json=body, timeout=180,
                           headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
         if r.status_code in (429, 503):
-            time.sleep(30 * (attempt + 1))
+            msg = r.text
+            if r.status_code == 429 and re.search(r"PerDay|per day|daily", msg, re.I):
+                raise QuotaExhausted("Gemini 무료 하루 한도를 다 썼어요 — 내일 다시")
+            m = re.search(r'"retryDelay":\s*"(\d+)', msg)
+            wait = min(int(m.group(1)) + 2 if m else 20 * (attempt + 1), 70)
+            print(f"    ⏳ Gemini 속도 제한 — {wait}초 기다렸다 다시", flush=True)
+            time.sleep(wait)
             continue
         r.raise_for_status()
         cands = r.json().get("candidates") or []
         raw = "".join(p.get("text", "") for p in (cands[0].get("content", {}).get("parts", []) if cands else []))
         return {"result": _parse(raw), "model": model, "scope": scope}
-    raise RuntimeError("Gemini 무료 한도 초과 — 잠시 뒤 다시 시도")
+    raise QuotaExhausted("Gemini 무료 한도에 계속 걸려요 — 잠시 뒤 다시")
 
 
 def deep(imgs, meta, cfg, root, basic_result: dict | None = None) -> dict:
