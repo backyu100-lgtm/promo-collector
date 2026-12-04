@@ -145,25 +145,52 @@ def _parse(raw: str) -> dict:
         return {"summary": raw[:1500] or "(응답 없음)"}
 
 
+_LITE = {"on": False}   # 기본 모델이 계속 막히면 그 실행 동안은 가벼운 모델로 전환
+
+
+def _small(im: Image.Image, width: int = 1000) -> Image.Image:
+    """Gemini에 보낼 때는 조금 줄여서 보냄 (토큰·한도 절약, 배너 글씨는 충분히 읽힘)."""
+    if im.width <= width:
+        return im
+    return im.resize((width, round(im.height * width / im.width)))
+
+
+def _why429(text: str) -> str:
+    m = re.search(r'"quotaId":\s*"([^"]+)"', text) or re.search(r'"quotaMetric":\s*"([^"]+)"', text)
+    return m.group(1) if m else "알 수 없음"
+
+
 def basic(imgs, meta, cfg, root) -> dict:
     """Gemini 기본 분석 (무료 등급)."""
+    ac = cfg.get("ai", {})
     pieces, scope, note, context, f = _prepare(imgs, meta, cfg, root)
     text = BASIC.format(context=context, scope=note, **f)
-    model = cfg.get("ai", {}).get("gemini_model", "gemini-flash-latest")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    parts = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(_jpeg(p)).decode()}} for p in pieces]
+    parts = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(_jpeg(_small(p))).decode()}} for p in pieces]
     parts.append({"text": text})
-    body = {"contents": [{"parts": parts}], "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
-    for attempt in range(3):
+    body = {"contents": [{"parts": parts}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
+    main_model = ac.get("gemini_model", "gemini-flash-latest")
+    lite_model = ac.get("gemini_fallback_model", "gemini-flash-lite-latest")
+    for attempt in range(5):
+        model = lite_model if _LITE["on"] else main_model
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         r = requests.post(url, json=body, timeout=180,
                           headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
         if r.status_code in (429, 503):
-            msg = r.text
-            if r.status_code == 429 and re.search(r"PerDay|per day|daily", msg, re.I):
-                raise QuotaExhausted("Gemini 무료 하루 한도를 다 썼어요 — 내일 다시")
-            m = re.search(r'"retryDelay":\s*"(\d+)', msg)
-            wait = min(int(m.group(1)) + 2 if m else 20 * (attempt + 1), 70)
-            print(f"    ⏳ Gemini 속도 제한 — {wait}초 기다렸다 다시", flush=True)
+            why = _why429(r.text) if r.status_code == 429 else "서버 혼잡(503)"
+            if re.search(r"PerDay|per day|daily", why + r.text, re.I):
+                if not _LITE["on"] and lite_model:
+                    _LITE["on"] = True
+                    print(f"    ⚠ {model} 하루 한도 소진 → {lite_model}로 바꿔서 계속", flush=True)
+                    continue
+                raise QuotaExhausted(f"Gemini 무료 하루 한도를 다 썼어요 ({why}) — 내일 다시")
+            if attempt == 2 and not _LITE["on"] and lite_model:
+                _LITE["on"] = True
+                print(f"    ⚠ {model}이 계속 막혀서 {lite_model}로 바꿔서 계속 ({why})", flush=True)
+                continue
+            m = re.search(r'"retryDelay":\s*"(\d+)', r.text)
+            wait = min(int(m.group(1)) + 3, 90) if m else 65
+            print(f"    ⏳ Gemini 한도({why}) — {wait}초 기다렸다 다시", flush=True)
             time.sleep(wait)
             continue
         r.raise_for_status()

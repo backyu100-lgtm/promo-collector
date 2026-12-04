@@ -542,6 +542,8 @@ def run_ai(args, data: dict, cfg: dict, drive, save=None) -> None:
             print(f"⛔ {e} — {n - 1}/{len(gl)}건까지 하고 멈춤. 남은 건은 다시 버튼을 누르면 이어서 해요", flush=True)
             break
         print(f"[{n}/{len(gl)}] {line}: {label(c)}", flush=True)
+        if n < len(gl):
+            time.sleep(cfg.get("ai", {}).get("gemini_gap", 35))   # 무료 등급 분당 한도 때문에 간격을 둠
         if save and len(gl) > 1 and n % 5 == 0 and n < len(gl):
             save()
             push_progress(f"{n}/{len(gl)}")
