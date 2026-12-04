@@ -333,7 +333,7 @@ def main():
         save_data(data, cfg, pw)
         return
     if args.analyze or args.dismiss or args.gemini:
-        run_ai(args, data, cfg, drive)
+        run_ai(args, data, cfg, drive, save=lambda: save_data(data, cfg, pw))
         save_data(data, cfg, pw)
         return
 
@@ -495,7 +495,7 @@ def gemini_one(c: dict, imgs: list[Image.Image], cfg: dict) -> str:
         return f"⚠ Gemini 분석 실패: {c['gem']['error']}"
 
 
-def run_ai(args, data: dict, cfg: dict, drive) -> None:
+def run_ai(args, data: dict, cfg: dict, drive, save=None) -> None:
     ids = lambda v: [x.strip() for x in (v or "").split(",") if x.strip()]
     by_id = {c["id"]: c for c in data["captures"]}
     label = lambda c: f"{ai_meta(c, cfg)['brand']} {c['date']} {c['time']}"
@@ -505,8 +505,13 @@ def run_ai(args, data: dict, cfg: dict, drive) -> None:
             print(f"✋ 심층 분석 반려: {cid}")
     top = cfg.get("ai", {}).get("top_px", 0)
 
-    # Gemini 기본 분석 (무료)
-    for cid in ids(args.gemini):
+    # Gemini 기본 분석 (무료) — 여러 건이면 10건마다 중간 저장
+    gl = ids(args.gemini)
+    if len(gl) > 1:
+        print(f"🤖 Gemini 기본 분석 {len(gl)}건 시작")
+    for n, cid in enumerate(gl, 1):
+        if save and n > 1 and n % 10 == 1:
+            save()
         c = by_id.get(cid)
         if not c:
             continue

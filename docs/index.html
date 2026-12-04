@@ -508,7 +508,8 @@ function openInbox() {
   const done = D.captures.filter(c => (c.ai || {}).status === "done").sort((a, b) => ((b.ai.at || "") > (a.ai.at || "") ? 1 : -1)).slice(0, 8);
   $("#modal").innerHTML = `<div class="box" style="max-width:720px">
     <div style="display:flex;align-items:center"><div style="font-weight:600;font-size:15px">🧠 심층 분석 결재함</div><span style="flex:1"></span><button class="btn" onclick="closeModal()">닫기</button></div>
-    <p style="margin-top:8px">새 행사가 시작됐거나 즐겨찾기 브랜드의 배너가 바뀐 캡처예요. Gemini 기본 분석(무료)은 이미 해뒀고,
+    ${gemTodoBox()}
+    <p style="margin-top:14px">아래는 새 행사가 시작됐거나 즐겨찾기 브랜드의 배너가 바뀐 캡처예요. Gemini 기본 분석(무료)은 이미 해뒀고,
       승인하면 Claude가 심층 분석해요 (1건 약 ${AI_COST}원).</p>
     ${list.length ? `
       <label style="font-size:13px;display:flex;gap:6px;align-items:center;margin:10px 0 2px"><input type="checkbox" onchange="document.querySelectorAll('.ichk').forEach(x=>x.checked=this.checked)" style="width:auto;margin:0">전체 선택</label>
@@ -530,6 +531,37 @@ function openInbox() {
         <a class="btn" href="${href(c.platform, "new", "recent", c.id)}" onclick="closeModal()">보기</a></div>`).join("") : ""}
   </div>`;
   $("#modal").hidden = false;
+}
+// 기본 분석(Gemini) 안 된 캡처 한꺼번에 돌리기
+function gemTodo(latestOnly) {
+  const need = c => !c.same_as && !["done", "analyzing"].includes(stateOf(c, "gem"));
+  if (!latestOnly) return D.captures.filter(need);
+  const seen = new Set(), out = [];
+  for (const c of D.captures) {               // 최신순 정렬이라 브랜드별 첫 번째가 최신
+    if (c.same_as) continue;
+    const k = c.platform + "/" + c.brand;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (need(c)) out.push(c);
+  }
+  return out;
+}
+function gemTodoBox() {
+  const a = gemTodo(true).length, b = gemTodo(false).length;
+  if (!b) return `<div class="aibox" style="margin-top:10px">🤖 모든 캡처에 기본 분석이 돼 있어요.</div>`;
+  return `<div class="aibox" style="margin-top:10px">
+    <b>🤖 기본 분석 한꺼번에 돌리기</b> <span style="color:var(--sub)">· Gemini 무료</span>
+    <div style="color:var(--sub);margin:6px 0 10px">아직 기본 분석이 없는 캡처를 한 번에 분석해요. 무료 한도 때문에 천천히 하나씩 돌아가서 건수가 많으면 시간이 걸려요 (대략 1건 20~30초).</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${a ? `<button class="btn on" onclick="gemBulk(true)">브랜드별 최신 캡처만 · ${a}건</button>` : ""}
+      <button class="btn" onclick="gemBulk(false)">기본 분석 없는 캡처 전부 · ${b}건</button>
+    </div></div>`;
+}
+async function gemBulk(latestOnly) {
+  const ids = gemTodo(latestOnly).map(c => c.id);
+  if (!ids.length) { toast("돌릴 캡처가 없어요"); return; }
+  if (!confirm(`기본 분석(Gemini, 무료)을 ${ids.length}건 돌릴까요?\n대략 ${Math.max(1, Math.round(ids.length * 25 / 60))}분쯤 걸려요.`)) return;
+  if (await aiDecide([], [], ids)) { closeModal(); render(); }
 }
 async function inboxGo(approve) {
   const ids = [...document.querySelectorAll(".ichk:checked")].map(x => x.value);
