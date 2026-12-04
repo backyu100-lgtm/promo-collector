@@ -171,33 +171,36 @@ def basic(imgs, meta, cfg, root) -> dict:
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
     main_model = ac.get("gemini_model", "gemini-flash-latest")
     lite_model = ac.get("gemini_fallback_model", "gemini-flash-lite-latest")
-    for attempt in range(5):
+    last = ""
+    for attempt in range(6):
         model = lite_model if _LITE["on"] else main_model
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         r = requests.post(url, json=body, timeout=180,
                           headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
         if r.status_code in (429, 503):
-            why = _why429(r.text) if r.status_code == 429 else "서버 혼잡(503)"
+            why = _why429(r.text) if r.status_code == 429 else "구글 서버 혼잡(503)"
+            last = why
             if re.search(r"PerDay|per day|daily", why + r.text, re.I):
                 if not _LITE["on"] and lite_model:
                     _LITE["on"] = True
                     print(f"    ⚠ {model} 하루 한도 소진 → {lite_model}로 바꿔서 계속", flush=True)
                     continue
                 raise QuotaExhausted(f"Gemini 무료 하루 한도를 다 썼어요 ({why}) — 내일 다시")
-            if attempt == 2 and not _LITE["on"] and lite_model:
+            if attempt == (1 if r.status_code == 503 else 2) and not _LITE["on"] and lite_model:
                 _LITE["on"] = True
                 print(f"    ⚠ {model}이 계속 막혀서 {lite_model}로 바꿔서 계속 ({why})", flush=True)
                 continue
             m = re.search(r'"retryDelay":\s*"(\d+)', r.text)
-            wait = min(int(m.group(1)) + 3, 90) if m else 65
-            print(f"    ⏳ Gemini 한도({why}) — {wait}초 기다렸다 다시", flush=True)
+            wait = min(int(m.group(1)) + 3, 90) if m else (30 if r.status_code == 503 else 65)
+            print(f"    ⏳ Gemini {'바쁨' if r.status_code == 503 else '한도'}({why}) — {wait}초 기다렸다 다시", flush=True)
             time.sleep(wait)
             continue
         r.raise_for_status()
         cands = r.json().get("candidates") or []
         raw = "".join(p.get("text", "") for p in (cands[0].get("content", {}).get("parts", []) if cands else []))
         return {"result": _parse(raw), "model": model, "scope": scope}
-    raise QuotaExhausted("Gemini 무료 한도에 계속 걸려요 — 잠시 뒤 다시")
+    raise QuotaExhausted("Gemini 구글 서버가 계속 바빠요(503) — 잠시 뒤 다시" if "503" in last
+                         else f"Gemini 무료 한도에 계속 걸려요({last}) — 잠시 뒤 다시")
 
 
 def deep(imgs, meta, cfg, root, basic_result: dict | None = None) -> dict:
