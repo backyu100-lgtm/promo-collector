@@ -604,7 +604,7 @@ function gemTodoBox() {
   if (!b) return `<div class="aibox" style="margin-top:10px">🤖 모든 캡처에 기본 분석이 돼 있어요.</div>`;
   return `<div class="aibox" style="margin-top:10px">
     <b>🤖 기본 분석 한꺼번에 돌리기</b> <span style="color:var(--sub)">· Gemini 무료</span>
-    <div style="color:var(--sub);margin:6px 0 10px">아직 기본 분석이 없는 캡처를 한 번에 분석해요. 무료 한도 때문에 건마다 쉬면서 천천히 돌아가요 (대략 1건 1분). 창을 닫아도 계속 돌아가요.</div>
+    <div style="color:var(--sub);margin:6px 0 10px">아직 기본 분석이 없는 캡처를 한 번에 분석해요. 무료 한도 때문에 건마다 쉬면서 천천히 돌아가요 (대략 1건 1분). 창을 닫아도 계속 돌아가요. 구글 서버가 바쁘면 중간에 멈추는데, 다시 누르면 남은 것부터 이어서 해요.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${a ? `<button class="btn on" onclick="gemBulk(true)">브랜드별 최신 캡처만 · ${a}건</button>` : ""}
       <button class="btn" onclick="gemBulk(false)">기본 분석 없는 캡처 전부 · ${b}건</button>

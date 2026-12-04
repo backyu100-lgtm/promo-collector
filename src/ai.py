@@ -170,9 +170,9 @@ def basic(imgs, meta, cfg, root) -> dict:
     body = {"contents": [{"parts": parts}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
     main_model = ac.get("gemini_model", "gemini-flash-latest")
-    lite_model = ac.get("gemini_fallback_model", "gemini-flash-lite-latest")
+    lite_model = ac.get("gemini_fallback_model") or ""
     last = ""
-    for attempt in range(6):
+    for attempt in range(6 if lite_model else 5):
         model = lite_model if _LITE["on"] else main_model
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         r = requests.post(url, json=body, timeout=180,
@@ -191,7 +191,7 @@ def basic(imgs, meta, cfg, root) -> dict:
                 print(f"    ⚠ {model}이 계속 막혀서 {lite_model}로 바꿔서 계속 ({why})", flush=True)
                 continue
             m = re.search(r'"retryDelay":\s*"(\d+)', r.text)
-            wait = min(int(m.group(1)) + 3, 90) if m else (30 if r.status_code == 503 else 65)
+            wait = min(int(m.group(1)) + 3, 90) if m else ((30 + 30 * attempt) if r.status_code == 503 else 65)
             print(f"    ⏳ Gemini {'바쁨' if r.status_code == 503 else '한도'}({why}) — {wait}초 기다렸다 다시", flush=True)
             time.sleep(wait)
             continue

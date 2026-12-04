@@ -34,7 +34,7 @@ capture:
 #  - 심층 분석: Claude (유료) — 결재함에서 승인하거나 버튼으로 요청한 것만
 ai:
   gemini_model: gemini-flash-latest
-  gemini_fallback_model: gemini-flash-lite-latest   # 기본 모델 무료 한도가 막히면 자동으로 이 모델로
+  gemini_fallback_model: ""   # 비워두면 가벼운 모델로 바꾸지 않음 (분석 품질 유지). 쓰려면 gemini-flash-lite-latest
   gemini_gap: 35         # 여러 건 분석할 때 건마다 쉬는 시간(초) — 무료 분당 한도 대비
   auto_gemini: true
   model: claude-sonnet-5-5
