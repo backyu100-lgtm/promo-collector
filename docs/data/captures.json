@@ -99626,8 +99626,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-laneige-q-20261203-144925.webp",
    "tiles": [
@@ -154471,5 +154471,5 @@
    ]
   }
  },
- "updated": "2026-12-04T11:09+09:00"
+ "updated": "2026-12-04T13:30+09:00"
 }
