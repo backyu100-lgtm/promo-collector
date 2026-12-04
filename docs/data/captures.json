@@ -81464,8 +81464,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-celimax-20261203-144925.webp",
    "tiles": [
@@ -84209,8 +84209,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-mediheal-20261203-144925.webp",
    "tiles": [
@@ -85703,8 +85703,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-medicube-20261203-144925.webp",
    "tiles": [
@@ -86295,8 +86295,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-about___tone_jp-20261203-144925.webp",
    "tiles": [
@@ -90349,8 +90349,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-cosrx-20261203-144925.webp",
    "tiles": [
@@ -92695,8 +92695,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-isntree-20261203-144925.webp",
    "tiles": [
@@ -95162,8 +95162,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-skin1004japan-20261203-144925.webp",
    "tiles": [
@@ -98885,8 +98885,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-blancnature-20261203-144925.webp",
    "tiles": [
@@ -100186,8 +100186,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: ブランド自体イベント"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-23yearsold_official-20261203-144925.webp",
    "tiles": [
@@ -102136,8 +102136,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-celladix-20261203-144925.webp",
    "tiles": [
@@ -103789,8 +103789,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-banilaco-20261203-144925.webp",
    "tiles": [
@@ -105966,8 +105966,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-luluhana-20261203-144925.webp",
    "tiles": [
@@ -108172,8 +108172,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 楽天スーパーSALE"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/rakuten-apr-japan-20261203-144925.webp",
    "tiles": [
@@ -116032,8 +116032,8 @@
    ],
    "change": "상단 배너 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "즐겨찾기 브랜드 · 상단 배너 바뀜 (楽天スーパーSALE)"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/rakuten-lalogiquejapan-20261203-144925.webp",
    "tiles": [
@@ -117325,8 +117325,8 @@
    ],
    "change": "상단 배너 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "즐겨찾기 브랜드 · 상단 배너 바뀜 (福袋・新春)"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-anua-20261204-110525.webp",
    "tiles": [
@@ -119944,8 +119944,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-vt-20261204-110525.webp",
    "tiles": [
@@ -126207,8 +126207,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: クリスマス"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-cen24_official-20261204-110525.webp",
    "tiles": [
@@ -136061,8 +136061,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: メガ割"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-romand-20261204-110525.webp",
    "tiles": [
@@ -139094,8 +139094,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: 福袋・新春"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-sungbooneditor-20261204-110525.webp",
    "tiles": [
@@ -139561,8 +139561,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "즐겨찾기 브랜드 · 행사 분류 바뀜 (福袋・新春)"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-rejuall-20261204-110525.webp",
    "tiles": [
@@ -142796,8 +142796,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: メガ割"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-numbuzin-20261204-110525.webp",
    "tiles": [
@@ -144406,8 +144406,8 @@
    ],
    "change": "행사 분류 바뀜",
    "ai": {
-    "status": "pending",
-    "reason": "새 행사 시작: クリスマス"
+    "status": "dismissed",
+    "reason": "반려"
    },
    "thumb": "thumbs/qoo10-tfit-20261204-110525.webp",
    "tiles": [
@@ -154585,5 +154585,5 @@
    ]
   }
  },
- "updated": "2026-12-04T13:38+09:00"
+ "updated": "2026-12-04T13:43+09:00"
 }
