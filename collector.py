@@ -543,7 +543,10 @@ def run_ai(args, data: dict, cfg: dict, drive, save=None) -> None:
             tin += out["tokens"]["in"]; tout += out["tokens"]["out"]
             print(f"🧠 Claude 심층 분석 완료: {label(c)} (토큰 {out['tokens']['in']}+{out['tokens']['out']})")
         except Exception as e:
-            c["ai"] = {**(c.get("ai") or {}), "status": "error", "error": (str(e).splitlines() or ["오류"])[0][:200]}
+            msg = (str(e).splitlines() or ["오류"])[0]
+            if "credit balance" in msg.lower():
+                msg = "Anthropic 크레딧이 없어요 — Claude Console에서 충전한 뒤 다시 요청하세요"
+            c["ai"] = {**(c.get("ai") or {}), "status": "error", "error": msg[:200]}
             print(f"⚠ 심층 분석 실패: {label(c)} — {c['ai']['error']}")
     print(f"Claude 사용 토큰 합계: 입력 {tin} · 출력 {tout}")
 
