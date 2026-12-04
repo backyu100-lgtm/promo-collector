@@ -76,6 +76,17 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .arow:hover{background:#fafaf8}
 .arow img{width:150px;height:110px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line);flex:none}
 .arow .sm{font-size:13px;line-height:1.6;margin:4px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 460px;gap:16px;align-items:start}
+.split.noside{grid-template-columns:minmax(0,1fr)}
+.split .pagecol .page{margin:0}
+.aiside{position:sticky;top:var(--hdr,110px);max-height:calc(100vh - var(--hdr,110px) - 12px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.aiside .aibox{margin-bottom:10px}
+.aiside .cols{flex-direction:column;gap:6px!important}
+.aiside .aiapply{grid-template-columns:1fr!important}
+.split.noside .aiside{display:none}
+.aiopen{display:none;position:fixed;right:14px;top:calc(var(--hdr,110px) + 10px);z-index:10;background:var(--card)}
+.split.noside .aiopen{display:inline-block}
+@media (max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}.aiside{position:static;max-height:none}}
 .irow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .irow img{width:110px;height:70px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line)}
 .card{position:relative}
@@ -432,7 +443,7 @@ function datePage(r, list) {
 }
 
 /* ── 캡처 보기 ── */
-let VIEW = {links: false, prod: false, cmp: "", cmpBrand: ""};
+let VIEW = {links: false, prod: false, cmp: "", cmpBrand: "", aiSide: true};
 function tileSrc(t) {
   return t.drive ? `https://lh3.googleusercontent.com/d/${t.drive}=w1600` : t.src;
 }
@@ -479,14 +490,30 @@ function viewCapture(c, r) {
       <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">원본 페이지 ↗</a>
       <button class="btn danger" onclick="requestDelete(['${esc(c.id)}'])">삭제</button>
     </div>
-    ${aiPanel(c)}
-    <div class="cols">
+    ${cmp ? "" : `<div class="split ${VIEW.aiSide ? "" : "noside"}">
+      <div class="pagecol">${pageHTML(c)}</div>
+      <aside class="aiside">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+          <b style="font-size:13px">AI 분석</b><span style="flex:1"></span>
+          <button class="btn" style="padding:2px 8px;font-size:12px" onclick="toggleAiSide()">접기 ›</button></div>
+        ${aiPanel(c)}
+      </aside>
+      <button class="btn aiopen" onclick="toggleAiSide()">‹ AI 분석</button>
+    </div>`}
+    <div class="cols" ${cmp ? "" : "hidden"}>
       <div class="col">${cmp ? `<div class="cap">${bkey(cmp) !== mine ? esc(bname(c)) + " · " : ""}${fmtDate(c.date)} ${c.time}</div>` : ""}${pageHTML(c)}</div>
       ${cmp ? `<div class="col"><div class="cap" style="display:flex;align-items:center;gap:8px"><span>${bkey(cmp) !== mine ? "<b>" + esc(bname(cmp)) + "</b> · " : ""}${fmtDate(cmp.date)} ${cmp.time}${cmp.promo && cmp.promo !== "상시" ? " · " + esc(cmp.promo) : ""}</span><span style="flex:1"></span><button class="btn" onclick="closeCmp()">✕ 비교 닫기</button></div>${pageHTML(cmp)}</div>` : ""}
     </div>`;
 }
+function toggleAiSide() {
+  VIEW.aiSide = !VIEW.aiSide;
+  document.querySelectorAll(".split").forEach(x => x.classList.toggle("noside", !VIEW.aiSide));
+}
 function closeCmp() { VIEW.cmp = ""; VIEW.cmpBrand = ""; const y = scrollY; render(); scrollTo(0, y); }
+function setHdr() { document.documentElement.style.setProperty("--hdr", ($("header") ? $("header").offsetHeight + 8 : 110) + "px"); }
+window.addEventListener("resize", setHdr);
 function afterView() {
+  setHdr();
   if ($("#tglProd")) $("#tglProd").onclick = () => {
     VIEW.prod = !VIEW.prod;
     document.querySelectorAll(".page").forEach(p => p.classList.toggle("showprod", VIEW.prod));
