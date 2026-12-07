@@ -212576,7 +212576,11 @@
      "drive": "12FyOtEJLa0bopy32ioeoF8VGYYEV74uB",
      "h": 671
     }
-   ]
+   ],
+   "gem": {
+    "status": "error",
+    "error": "HTTPSConnectionPool(host='generativelanguage.googleapis.com', port=443): Read timed out. (read timeout=180)"
+   }
   },
   {
    "id": "qoo10-romand-20261206-175845",
@@ -214002,7 +214006,11 @@
      "drive": "1IVoncyIx8JHbIkmWUyH6qoLMzmZD9ZnS",
      "h": 1503
     }
-   ]
+   ],
+   "gem": {
+    "status": "error",
+    "error": "HTTPSConnectionPool(host='generativelanguage.googleapis.com', port=443): Read timed out. (read timeout=180)"
+   }
   },
   {
    "id": "qoo10-aestura-jp-20261206-175845",
@@ -214396,7 +214404,11 @@
      "drive": "1zFwQWDeVMA2eHyoWtk4tgMAfndneIRO-",
      "h": 406
     }
-   ]
+   ],
+   "gem": {
+    "status": "error",
+    "error": "HTTPSConnectionPool(host='generativelanguage.googleapis.com', port=443): Read timed out. (read timeout=180)"
+   }
   },
   {
    "id": "qoo10-laneige-q-20261206-175845",
@@ -232160,5 +232172,5 @@
    ]
   }
  },
- "updated": "2026-12-07T10:07+09:00"
+ "updated": "2026-12-07T10:19+09:00"
 }
