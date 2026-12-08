@@ -670,6 +670,9 @@ function deepHTML(R) {
   const H = R["혜택 설계"] || {};
   return `<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
     ${R["전략 해석"] ? `<h4>전략 해석</h4><div>${esc(R["전략 해석"])}</div>` : ""}
+    ${(R["평가"] || {})["잘한 점"] || (R["평가"] || {})["아쉬운 점"] ? `<h4>평가</h4><div class="cols" style="gap:20px">
+      <div class="col"><b>👍 잘한 점</b><ul>${aiList(R["평가"]["잘한 점"])}</ul></div>
+      <div class="col"><b>🤔 아쉬운 점</b><ul>${aiList(R["평가"]["아쉬운 점"])}</ul></div></div>` : ""}
     ${Object.keys(H).length ? `<h4>혜택 설계</h4><table>${Object.entries(H).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
     ${(R["카피 해부"] || []).length ? `<h4>카피 해부</h4><table>${R["카피 해부"].map(x => `<tr><td style="width:auto;white-space:normal"><span class="jp">${esc(x["카피"] || "")}</span></td>
       <td><span class="tag">${esc(x["역할"] || "")}</span> ${esc(x["왜 먹히는지"] || "")}</td></tr>`).join("")}</table>` : ""}
