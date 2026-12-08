@@ -456,7 +456,11 @@ def main():
         for rec in auto:
             files = (caps.get(rec["id"]) or {}).get("files") or []
             imgs = [Image.open(fp).convert("RGB") for fp in files]
-            print(f"  {gemini_one(rec, imgs, cfg) if imgs else '⚠ 이미지 없음'}: {rec['brand']}")
+            try:
+                print(f"  {gemini_one(rec, imgs, cfg) if imgs else '⚠ 이미지 없음'}: {rec['brand']}", flush=True)
+            except aimod.QuotaExhausted as e:   # 분석이 막혀도 수집 기록은 꼭 저장
+                print(f"  ⛔ {e} — 기본 분석은 여기까지, 남은 건은 결재함 버튼으로 나중에", flush=True)
+                break
 
     save_data(data, cfg, pw)
     if args.auto and results:

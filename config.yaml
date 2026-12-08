@@ -35,6 +35,7 @@ capture:
 ai:
   gemini_model: gemini-flash-latest
   gemini_fallback_model: ""   # 비워두면 가벼운 모델로 바꾸지 않음 (분석 품질 유지). 쓰려면 gemini-flash-lite-latest
+  gemini_max_pieces: 6   # 기본 분석 때 보내는 조각 수 상한 (2,000px × 6 = 배너 영역 앞쪽 12,000px)
   gemini_gap: 35         # 여러 건 분석할 때 건마다 쉬는 시간(초) — 무료 분당 한도 대비
   auto_gemini: true
   model: claude-sonnet-5-5

@@ -164,6 +164,11 @@ def basic(imgs, meta, cfg, root) -> dict:
     """Gemini 기본 분석 (무료 등급)."""
     ac = cfg.get("ai", {})
     pieces, scope, note, context, f = _prepare(imgs, meta, cfg, root)
+    cap = ac.get("gemini_max_pieces", 6)            # 너무 길면 응답이 3분 넘게 걸려서 앞쪽 조각만
+    if len(pieces) > cap:
+        pieces = pieces[:cap]
+        scope += f" 중 앞쪽 {cap * 2000:,}px"
+        note = scope
     text = BASIC.format(context=context, scope=note, **f)
     parts = [{"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(_jpeg(_small(p))).decode()}} for p in pieces]
     parts.append({"text": text})
@@ -172,11 +177,14 @@ def basic(imgs, meta, cfg, root) -> dict:
     main_model = ac.get("gemini_model", "gemini-flash-latest")
     lite_model = ac.get("gemini_fallback_model") or ""
     last = ""
-    for attempt in range(6 if lite_model else 5):
+    for attempt in range(6 if lite_model else 4):
         model = lite_model if _LITE["on"] else main_model
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        r = requests.post(url, json=body, timeout=180,
-                          headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
+        try:
+            r = requests.post(url, json=body, timeout=240,
+                              headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"].strip()})
+        except requests.exceptions.Timeout:
+            raise RuntimeError("Gemini 응답이 4분 넘게 없음 (구글 서버 혼잡) — 나중에 다시")
         if r.status_code in (429, 503):
             why = _why429(r.text) if r.status_code == 429 else "구글 서버 혼잡(503)"
             last = why
