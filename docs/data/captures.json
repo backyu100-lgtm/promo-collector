@@ -270053,7 +270053,7 @@
    ],
    "gem": {
     "status": "error",
-    "error": "HTTPSConnectionPool(host='generativelanguage.googleapis.com', port=443): Read timed out. (read timeout=180)"
+    "error": "Gemini 응답이 4분 넘게 없음 (구글 서버 혼잡) — 나중에 다시"
    }
   }
  ],
@@ -270264,5 +270264,5 @@
    ]
   }
  },
- "updated": "2026-12-08T09:23+09:00"
+ "updated": "2026-12-08T10:17+09:00"
 }
