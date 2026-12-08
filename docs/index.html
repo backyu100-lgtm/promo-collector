@@ -696,7 +696,7 @@ function aiPanel(c) {
       <span style="color:var(--sub)">${gs === "error" ? "⚠ 기본 분석 실패: " + esc(g.error || "") : "🤖 아직 기본 분석이 없어요."}</span><span style="flex:1"></span>
       <button class="btn" onclick="gemOne('${esc(c.id)}')">기본 분석 (무료 · Gemini)</button></div>`;
   let deepBox;
-  if (ds === "done" && a.result) deepBox = `<details class="aibox" open style="border-color:#e9c5d3"><summary>🧠 심층 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· Claude · ${when(a)}</span></summary>
+  if (ds === "done" && a.result) deepBox = `<details class="aibox" open style="border-color:#e9c5d3"><summary>🧠 심층 분석 <span style="font-weight:400;color:var(--sub);font-size:12px">· ${esc(a.via || "Claude")} · ${when(a)}</span></summary>
       ${deepHTML(a.result)}
       <div style="text-align:right;margin-top:10px"><button class="btn" onclick="aiOne('${esc(c.id)}',true)">심층 분석 다시 (약 ${AI_COST}원)</button></div></details>`;
   else if (ds === "analyzing") deepBox = `<div class="aibox">🧠 Claude가 심층 분석 중이에요. 2~3분 뒤 새로고침하세요.</div>`;
