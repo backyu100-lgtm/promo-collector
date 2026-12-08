@@ -87,6 +87,14 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .aiopen{display:none;position:fixed;right:14px;top:calc(var(--hdr,110px) + 10px);z-index:10;background:var(--card)}
 .split.noside .aiopen{display:inline-block}
 @media (max-width:1000px){.split{grid-template-columns:minmax(0,1fr)}.aiside{position:static;max-height:none}}
+.score{display:flex;gap:16px;align-items:center;background:var(--sel);border-radius:10px;padding:12px 14px;margin:10px 0 4px}
+.score .big{font-size:30px;font-weight:700;line-height:1}
+.score .big small{font-size:13px;color:var(--sub);font-weight:400}
+.grade{display:inline-block;min-width:34px;text-align:center;border-radius:8px;padding:4px 8px;font-weight:700;font-size:18px;color:#fff;background:#888}
+.grade.S{background:#7b3fe4}.grade.A{background:#d6336c}.grade.B{background:#f08c00}.grade.C{background:#868e96}.grade.D{background:#495057}
+.sbar{display:grid;grid-template-columns:110px 1fr 46px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+.sbar .bg{height:7px;background:#e3e0d8;border-radius:4px;overflow:hidden}
+.sbar .bg i{display:block;height:100%;background:var(--acc)}
 .irow{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
 .irow img{width:110px;height:70px;object-fit:cover;object-position:top;border-radius:6px;border:1px solid var(--line)}
 .card{position:relative}
@@ -379,6 +387,7 @@ function aiIndex(r, list) {
       ${c.thumb ? `<img src="${esc(c.thumb)}" alt="">` : ""}
       <div style="flex:1;min-width:0">
         <div><b>${isFav(c) ? "★ " : ""}${esc(bname(c))}</b> <span style="color:var(--sub);font-size:12px">${esc(plabel(c.platform))} · ${fmtDate(c.date)} ${c.time}</span>
+          ${(() => { const sc = scoreOf(d) || scoreOf(g); return sc ? `<span class="grade ${sc.grade}" style="font-size:12px;padding:1px 6px;min-width:0">${sc.grade} ${sc.total}</span> ` : ""; })()}
           ${g ? `<span class="tag">🤖 기본</span>` : ""}${d ? `<span class="tag">🧠 심층</span>` : ""}
           ${c.promo && c.promo !== "상시" ? `<span class="tag g">${esc(c.promo)}</span>` : ""}</div>
         <div class="sm">${esc(R.summary || "")}</div>
@@ -650,9 +659,26 @@ async function inboxGo(approve) {
 }
 function aiList(v) { return (Array.isArray(v) ? v : v ? [v] : []).map(x => `<li>${esc(x)}</li>`).join(""); }
 const when = a => esc((a.at || "").replace("T", " ").slice(0, 16)) + (a.scope ? " · " + esc(a.scope) : "");
+function gradeOf(t) { return t >= 90 ? "S" : t >= 80 ? "A" : t >= 70 ? "B" : t >= 60 ? "C" : "D"; }
+function scoreOf(R) {
+  const S = R && (R["평점"] || R.score);
+  if (!S || !Array.isArray(S["항목"])) return null;
+  const total = S["항목"].reduce((n, x) => n + (+x["점수"] || 0), 0);
+  return {total, grade: gradeOf(total), items: S["항목"]};
+}
+function scoreHTML(R) {
+  const s = scoreOf(R);
+  if (!s) return "";
+  return `<div class="score"><div style="text-align:center"><span class="grade ${s.grade}">${s.grade}</span>
+      <div class="big" style="margin-top:6px">${s.total}<small>/100</small></div></div>
+    <div style="flex:1;min-width:0">${s.items.map(x => `<div class="sbar" title="${esc(x["이유"] || "")}">
+      <span>${esc(x["이름"])}</span><span class="bg"><i style="width:${Math.max(0, Math.min(100, (+x["점수"] || 0) / (+x["만점"] || 1) * 100))}%"></i></span>
+      <span style="text-align:right">${+x["점수"] || 0}/${+x["만점"] || 0}</span></div>`).join("")}
+      <div style="font-size:11px;color:var(--sub);margin-top:4px">항목에 마우스를 올리면 이유가 보여요</div></div></div>`;
+}
 function basicHTML(R) {
   const O = R.overview || {}, B = R.banner || {}, E = R.evaluation || {};
-  return `<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
+  return `${scoreHTML(R)}<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
     ${Object.keys(O).length ? `<h4>프로모션 개요</h4><table>${Object.entries(O).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
     ${B["메인 카피"] || B["소구 포인트"] ? `<h4>배너 분석</h4>
       <div>${(B["메인 카피"] || []).map(x => `<span class="jp">${esc(x)}</span>`).join(" ")}</div>
@@ -668,7 +694,7 @@ function basicHTML(R) {
 function deepHTML(R) {
   if (R.overview) return basicHTML(R);   // 예전 형식
   const H = R["혜택 설계"] || {};
-  return `<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
+  return `${scoreHTML(R)}<p style="font-size:14px;line-height:1.7;margin:10px 0 0">${esc(R.summary || "")}</p>
     ${R["전략 해석"] ? `<h4>전략 해석</h4><div>${esc(R["전략 해석"])}</div>` : ""}
     ${(R["평가"] || {})["잘한 점"] || (R["평가"] || {})["아쉬운 점"] ? `<h4>평가</h4><div class="cols" style="gap:20px">
       <div class="col"><b>👍 잘한 점</b><ul>${aiList(R["평가"]["잘한 점"])}</ul></div>
