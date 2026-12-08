@@ -235882,7 +235882,11 @@
      "drive": "1AgKPhlECvpE9UFHyZKvh-W1W_RlgaVKF",
      "h": 828
     }
-   ]
+   ],
+   "gem": {
+    "status": "error",
+    "error": "Gemini 응답이 4분 넘게 없음 (구글 서버 혼잡) — 나중에 다시"
+   }
   },
   {
    "id": "qoo10-mediheal-20261207-185736",
@@ -270435,5 +270439,5 @@
    ]
   }
  },
- "updated": "2026-12-08T10:17+09:00"
+ "updated": "2026-12-08T15:47+09:00"
 }
