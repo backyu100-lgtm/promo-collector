@@ -252,6 +252,12 @@
      "name": "넘버즈인",
      "url": "https://www.rakuten.co.jp/numbuzin/",
      "active": true
+    },
+    {
+     "id": "dalba",
+     "name": "달바",
+     "url": "https://www.rakuten.co.jp/dalba/",
+     "active": true
     }
    ]
   }
