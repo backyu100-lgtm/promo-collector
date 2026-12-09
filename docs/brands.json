@@ -264,6 +264,12 @@
      "name": "코스알엑스",
      "url": "https://www.rakuten.co.jp/cosrx-official/",
      "active": true
+    },
+    {
+     "id": "celimaxjapan",
+     "name": "셀리맥스",
+     "url": "https://www.rakuten.co.jp/celimaxjapan/",
+     "active": true
     }
    ]
   }
