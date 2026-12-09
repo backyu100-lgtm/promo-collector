@@ -246,6 +246,12 @@
      "url": "https://www.rakuten.co.jp/lalogiquejapan/",
      "active": true,
      "fav": true
+    },
+    {
+     "id": "numbuzin",
+     "name": "넘버즈인",
+     "url": "https://www.rakuten.co.jp/numbuzin/",
+     "active": true
     }
    ]
   }
