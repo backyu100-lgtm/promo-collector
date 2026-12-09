@@ -258,6 +258,12 @@
      "name": "달바",
      "url": "https://www.rakuten.co.jp/dalba/",
      "active": true
+    },
+    {
+     "id": "cosrx-official",
+     "name": "코스알엑스",
+     "url": "https://www.rakuten.co.jp/cosrx-official/",
+     "active": true
     }
    ]
   }
