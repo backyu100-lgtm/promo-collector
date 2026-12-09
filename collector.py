@@ -64,7 +64,9 @@ UNFIX_JS = r"""
     const pos = getComputedStyle(el).position;
     if (pos === 'fixed' || pos === 'sticky') {
       const r = el.getBoundingClientRect();
-      if (r.top > window.innerHeight / 2 || r.height > window.innerHeight * 0.8) {
+      const W = window.innerWidth;
+      const side = r.width < W * 0.2 && (r.left > W * 0.75 || r.right < W * 0.25);
+      if (side || r.top > window.innerHeight / 2 || r.height > window.innerHeight * 0.8) {   // 옆 윙배너(플랫폼이 수시로 바꿈)도 숨김
         el.style.setProperty('display', 'none', 'important');   // 하단 고정 버튼·전체 덮개는 숨김
       } else {
         el.style.setProperty('position', 'absolute', 'important');
@@ -178,6 +180,9 @@ def stack_top(imgs: list[Image.Image], top_px: int, width: int = 320) -> Image.I
             break
         canvas.paste(im, (0, y))
         y += im.height
+    # 양옆 12%는 비교에서 뺀다: 플랫폼 윙배너·퀵메뉴가 수시로 바뀌어서 배너 교체로 오판하지 않게
+    m = round(canvas.width * 0.12)
+    canvas = canvas.crop((m, 0, canvas.width - m, top_px))
     return canvas.resize((width, round(top_px * width / canvas.width)))
 
 
