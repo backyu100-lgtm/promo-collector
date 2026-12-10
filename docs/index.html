@@ -57,6 +57,16 @@ select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:
 .showprod .pb{display:flex}
 .lk:hover{background:rgba(214,51,108,.18)}
 .empty{color:var(--sub);padding:40px;text-align:center}
+.rep{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:0 0 20px}
+.rep>summary{cursor:pointer;font-weight:600;font-size:15px}
+.rep h4{font-size:13px;margin:14px 0 6px;color:var(--sub)}
+.rep ul{margin:0;padding-left:18px;font-size:13px;line-height:1.7}
+.rep table{border-collapse:collapse;width:100%;font-size:13px}
+.rep td,.rep th{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.rep th{color:var(--sub);font-weight:600;font-size:12px}
+.pbar{display:grid;grid-template-columns:130px 1fr 40px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+.pbar .bg{background:var(--sel);border-radius:4px;height:10px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc)}
+.ins{background:var(--acc-bg);border-radius:8px;padding:10px 12px;margin-top:10px}
 #lock{max-width:340px;margin:120px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
 #lock input{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:15px;margin:14px 0 8px}
 .err{color:#c92a2a;font-size:13px;min-height:18px}
@@ -170,9 +180,11 @@ async function decrypt(e, pw) {
   return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(e.iv)}, key, b64(e.ct))));
 }
 
+let INS = {};      // docs/data/insights.json (Claude 채팅으로 쓴 브랜드 리포트·행사/날짜 메타 분석)
 let LIVE = null;   // docs/brands.json (브랜드 관리에서 고친 이름이 바로 반영되도록)
 async function boot() {
   try { LIVE = await (await fetch("brands.json", {cache: "no-store"})).json(); } catch (e) {}
+  try { INS = await (await fetch("data/insights.json", {cache: "no-store"})).json(); } catch (e) {}
   let meta = {encrypted: false};
   try { meta = await (await fetch("data/meta.json", {cache: "no-store"})).json(); } catch (e) {}
   if (meta.encrypted) {
@@ -312,7 +324,7 @@ function brandPage(r, list) {
   const mine = list.filter(c => bkey(c) === norm(r.key) || c.brand === r.key);
   const byPlat = group(mine, c => c.platform);
   const multi = Object.keys(byPlat).length > 1;
-  return `<h2>${esc(keyLabel(r, list))}</h2>` + Object.entries(byPlat).map(([p, ps]) =>
+  return `<h2>${esc(keyLabel(r, list))}</h2>` + brandReport(mine, r) + Object.entries(byPlat).map(([p, ps]) =>
     (multi ? `<h2 style="font-size:15px;margin:22px 0 0;padding-top:14px;border-top:1px solid var(--line)">${esc(plabel(p))}</h2>` : "") +
     Object.entries(group(ps, c => c.date.slice(0, 7))).map(([m, cs]) =>
       `<h3>${m.replace("-", "년 ")}월</h3><div class="grid">` +
@@ -406,6 +418,73 @@ document.addEventListener("input", e => {
   const n = $("#aiq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
 });
 
+/* ── 리포트·메타 분석 (분석 결과를 모아 보여줌, 추가 AI 호출 없음) ── */
+function resOf(c) {
+  const d = (c.ai || {}).status === "done" ? c.ai.result || {} : null;
+  const g = (c.gem || {}).status === "done" ? c.gem.result || {} : null;
+  return d || g;
+}
+function applyOf(R) {
+  return [...(R["셀로라바이 실행안"] || []).map(x => ({t: x["제목"], d: x["무엇을"], jp: x["일본어 카피 예시"]})),
+          ...(R.apply || []).map(x => ({t: x["제안"], d: x["이유"]}))].filter(x => x.t);
+}
+function benefitOf(R) {
+  const B = R["혜택 설계"] || {}, O = R.overview || {};
+  return B["구조"] || [O["할인·쿠폰"], O["사은품·특전"]].filter(x => x && x !== "확인 안 됨").join(" / ");
+}
+function goodOf(R) { return ((R["평가"] || {})["잘한 점"]) || ((R.evaluation || {})["잘한 점"]) || []; }
+function insHTML(ins) {
+  if (!ins) return "";
+  const L = (k, t) => (ins[k] || []).length ? `<h4>${t}</h4><ul>${aiList(ins[k])}</ul>` : "";
+  const map = (ins["혜택 매핑"] || []).length ? `<h4>🎯 혜택 → 셀로라바이 상품 매핑</h4><table><tr><th>경쟁사 혜택</th><th>셀로라바이 상품</th><th>이렇게 응용</th></tr>` +
+    ins["혜택 매핑"].map(x => `<tr><td>${esc(x["혜택"])}</td><td><b>${esc(x["상품"])}</b></td><td>${esc(x["방법"])}</td></tr>`).join("") + `</table>` : "";
+  return `<div class="ins"><b>🧠 Claude 종합 분석</b> <span style="font-size:12px;color:var(--sub)">${esc(ins.at || "")}${ins.scope ? " · " + esc(ins.scope) : ""}</span>
+    ${ins.summary ? `<div style="font-size:13px;line-height:1.7;margin-top:6px">${esc(ins.summary)}</div>` : ""}
+    ${L("공통점", "🔁 공통점")}${L("눈에 띈 점", "✨ 눈에 띈 점")}${L("셀로라바이 적용", "💡 셀로라바이 적용")}${map}</div>`;
+}
+function brandReport(mine, r) {
+  const an = mine.filter(resOf);
+  const ins = INS["brand:" + norm(bname(mine[0] || {}))];
+  if (!an.length && !ins) return `<details class="rep"><summary>📋 브랜드 리포트</summary><div style="font-size:13px;color:var(--sub);margin-top:8px">아직 분석된 캡처가 없어요. 결재함에서 분석하면 여기에 모여요.</div></details>`;
+  const R0 = an.length ? resOf(an[0]) : {}, sc = scoreOf(R0);
+  const seen = new Set(), applies = [];
+  for (const c of an) for (const a of applyOf(resOf(c))) { if (!seen.has(a.t) && applies.length < 6) { seen.add(a.t); applies.push(a); } }
+  const goods = [...new Set(an.slice(0, 3).flatMap(c => goodOf(resOf(c))))].slice(0, 5);
+  const warns = [...new Set(an.slice(0, 3).flatMap(c => resOf(c)["주의점"] || []))].slice(0, 3);
+  return `<details class="rep" open><summary>📋 브랜드 리포트 <span style="font-size:12px;font-weight:400;color:var(--sub)">분석 ${an.length}건 기준</span></summary>
+    ${an.length ? `<div style="display:flex;gap:12px;align-items:center;margin-top:10px">${sc ? `<span class="grade ${sc.grade}">${sc.grade}</span><b>${sc.total}점</b>` : ""}
+      <span style="font-size:13px">최근: ${fmtDate(an[0].date)} · ${esc(plabel(an[0].platform))}${an[0].promo && an[0].promo !== "상시" ? " · " + esc(an[0].promo) : ""}</span></div>
+    <div style="font-size:13px;line-height:1.7;margin-top:6px">${esc(R0.summary || "")}</div>
+    <h4>📅 최근 프로모션 흐름</h4><table><tr><th>날짜</th><th>평점</th><th>혜택 구조</th></tr>` +
+      an.slice(0, 8).map(c => { const R = resOf(c), s = scoreOf(R);
+        return `<tr><td style="white-space:nowrap"><a style="color:var(--acc)" href="${href(r.plat, "brand", r.key, c.id)}">${fmtDate(c.date)}</a><br><span style="font-size:11px;color:var(--sub)">${esc(plabel(c.platform))}</span></td>
+          <td>${s ? `<span class="grade ${s.grade}" style="font-size:12px;padding:1px 6px;min-width:0">${s.grade} ${s.total}</span>` : "-"}</td><td>${esc(benefitOf(R) || "-")}</td></tr>`; }).join("") + `</table>
+    ${goods.length ? `<h4>👍 잘하는 점</h4><ul>${aiList(goods)}</ul>` : ""}
+    ${applies.length ? `<h4>💡 셀로라바이 적용 제안</h4><ul>${applies.map(a => `<li><b>${esc(a.t)}</b> — ${esc(a.d || "")}${a.jp ? `<br><span style="color:var(--sub)">「${esc(a.jp)}」</span>` : ""}</li>`).join("")}</ul>` : ""}
+    ${warns.length ? `<h4>⚠️ 주의점</h4><ul>${aiList(warns)}</ul>` : ""}` : ""}
+    ${insHTML(ins)}</details>`;
+}
+const PATS = [["福袋", /福袋/], ["1+1·2+1", /[12]\s*\+\s*1/], ["선착순 한정", /先着|선착/], ["무료배송", /送料無料|무료배송/],
+  ["LIVE 방송", /LIVE|ライブ|라이브/], ["날짜별 특가·달력", /日替わり|カレンダー|달력|일자/], ["증정 가치 표기(○円相当)", /円相当/],
+  ["인플루언서·IP 콜라보", /コラボ|PICK|인플루언서|콜라보/], ["포인트 배율", /ポイント|포인트/], ["금액대별 증정", /금액대|구간|円以上.{0,12}(プレゼント|GIFT)/],
+  ["감사 메시지", /感謝|감사/], ["수상·No.1 근거", /AWARDS|1位|No\.1|수상/], ["본품 증정", /본품|現品|本品/], ["시간 한정 쿠폰", /時間限定|시간 한정|ラスト/]];
+function metaPanel(cs, key, r) {
+  const latest = {};
+  for (const c of cs) { const k = c.platform + "/" + c.brand; if (resOf(c) && !latest[k]) latest[k] = c; }
+  const an = Object.values(latest), ins = INS[key];
+  if (!an.length && !ins) return "";
+  const rows = an.map(c => [c, scoreOf(resOf(c))]).sort((a, b) => ((b[1] || {}).total || 0) - ((a[1] || {}).total || 0));
+  const scored = rows.filter(x => x[1]), avg = scored.length ? Math.round(scored.reduce((n, x) => n + x[1].total, 0) / scored.length) : 0;
+  const pats = PATS.map(([l, re]) => [l, an.filter(c => re.test(JSON.stringify(resOf(c)))).map(bname)]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length);
+  return `<details class="rep" open><summary>📊 메타 분석 <span style="font-size:12px;font-weight:400;color:var(--sub)">분석된 브랜드 ${an.length}곳${avg ? " · 평균 " + avg + "점" : ""}</span></summary>
+    ${insHTML(ins)}
+    ${pats.length ? `<h4>🔁 많이 쓴 장치 (분석 내용 기준)</h4>` + pats.map(([l, bs]) => `<div class="pbar" title="${esc(bs.join(", "))}"><span>${esc(l)}</span><span class="bg"><i style="width:${Math.round(bs.length / an.length * 100)}%"></i></span><span>${bs.length}곳</span></div>`).join("") : ""}
+    ${rows.length ? `<h4>🏆 평점 순위</h4><table>` + rows.map(([c, s], i) => `<tr><td style="width:24px">${i + 1}</td><td style="white-space:nowrap">${s ? `<span class="grade ${s.grade}" style="font-size:12px;padding:1px 6px;min-width:0">${s.grade} ${s.total}</span>` : "-"}</td>
+      <td style="white-space:nowrap"><a style="color:var(--acc)" href="${href(r.plat, r.tab, r.key, c.id)}">${esc(bname(c))}</a><br><span style="font-size:11px;color:var(--sub)">${esc(plabel(c.platform))} · ${fmtDate(c.date)}</span></td>
+      <td><div style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(resOf(c).summary || "")}</div></td></tr>`).join("") + `</table>` : ""}
+  </details>`;
+}
+
 /* ── 행사별 ── */
 function promoIndex(r, list) {
   const g = group(list, c => c.promo || "상시");
@@ -421,7 +500,7 @@ function promoIndex(r, list) {
 function promoPage(r, list) {
   const mine = list.filter(c => (c.promo || "상시") === r.key);
   const byMonth = group(mine, c => c.date.slice(0, 7));
-  return `<h2>${esc(r.key)}</h2>` + Object.entries(byMonth).map(([m, cs]) => {
+  return `<h2>${esc(r.key)}</h2>` + metaPanel(mine, "promo:" + r.key, r) + Object.entries(byMonth).map(([m, cs]) => {
     const byDate = group(cs, c => c.date);
     return `<h3>${m.replace("-", "년 ")}월 회차</h3>` + Object.entries(byDate).map(([d, xs]) =>
       `<div style="font-size:13px;margin:12px 0 8px;font-weight:600">${fmtDate(d)}</div><div class="grid">` +
@@ -446,7 +525,7 @@ function dateIndex(r, list) {
 function datePage(r, list) {
   const mine = list.filter(c => c.date === r.key);
   const byPlat = group(mine, c => c.platform);
-  return `<h2>${fmtDate(r.key)}</h2>` + Object.entries(byPlat).map(([p, cs]) =>
+  return `<h2>${fmtDate(r.key)}</h2>` + metaPanel(mine, "date:" + r.key, r) + Object.entries(byPlat).map(([p, cs]) =>
     `<h3>${esc(plabel(p))}</h3><div class="grid">` +
     [...cs].sort((a, b) => isFav(b) - isFav(a)).map(c => card(c, href(r.plat, "date", r.key, c.id), (isFav(c) ? "★ " : "") + bname(c), c.time)).join("") + `</div>`).join("");
 }
