@@ -185,6 +185,12 @@
      "url": "https://m.qoo10.jp/shop/celorajp",
      "active": true,
      "fav": true
+    },
+    {
+     "id": "manyofactory",
+     "name": "마녀공장",
+     "url": "https://www.qoo10.jp/shop/manyofactory",
+     "active": true
     }
    ]
   },
