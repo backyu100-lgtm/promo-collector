@@ -191,6 +191,12 @@
      "name": "마녀공장",
      "url": "https://www.qoo10.jp/shop/manyofactory",
      "active": true
+    },
+    {
+     "id": "biohealboh_official",
+     "name": "바이오힐보",
+     "url": "https://www.qoo10.jp/shop/biohealboh_official",
+     "active": true
     }
    ]
   },
