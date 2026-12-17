@@ -546,6 +546,16 @@ function pageHTML(c) {
     `<div class="pb" style="top:${a / total * 100}%;height:${(b - a) / total * 100}%"><span>상품 목록 · AI 분석에서 제외</span></div>`).join("");
   return `<div class="page ${VIEW.links ? "showlinks" : ""} ${VIEW.prod ? "showprod" : ""}">${imgs}${links}${prod}</div>`;
 }
+// 광고 탐정 승규 연동: 이 캡처가 속한 행사 기간(같은 행사 분류가 이어진 구간)의 메타 광고 보기
+function adLink(c, hist) {
+  const h = [...hist].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  let i = h.findIndex(x => x.id === c.id), j = i;
+  while (i > 0 && h[i - 1].promo === c.promo) i--;
+  while (j < h.length - 1 && h[j + 1].promo === c.promo) j++;
+  const from = h[i].date, to = h[j + 1] ? h[j + 1].date : h[j].date;
+  const q = new URLSearchParams({ plat: c.platform, pid: c.brand, brand: bname(c), from, to: to < from ? from : to, promo: c.promo || "상시" });
+  return "/ad-detective-seungkyu/#" + q.toString();
+}
 function viewCapture(c, r) {
   const hist = D.captures.filter(x => x.platform === c.platform && x.brand === c.brand);
   const i = hist.findIndex(x => x.id === c.id);
@@ -576,6 +586,7 @@ function viewCapture(c, r) {
       <select id="cmpBrand" title="비교할 브랜드">${bopts}</select>
       <select id="cmpSel" title="비교할 날짜"><option value="">${cb === mine ? "다른 날짜 고르기…" : "날짜 고르기…"}</option>${dopts}</select>
       <a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">원본 페이지 ↗</a>
+      <a class="btn" href="${esc(adLink(c, hist))}" target="_blank" rel="noopener" title="광고 탐정 승규에서 이 행사 기간에 이 브랜드가 돌린 메타 광고 보기">📣 이 기간 메타 광고</a>
       <button class="btn danger" onclick="requestDelete(['${esc(c.id)}'])">삭제</button>
     </div>
     ${cmp ? "" : `<div class="split ${VIEW.aiSide ? "" : "noside"}">
