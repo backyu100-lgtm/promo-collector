@@ -101,7 +101,23 @@ INFO_JS = r"""
     links.push({ x: Math.round(x), y: Math.round(y), w: Math.round(r.width), h: Math.round(r.height), href });
     if (links.length >= 400) break;
   }
+  // 날마다 바뀌는 숫자(팔로워 수·리뷰 수·상품 수·장바구니 쿠폰)는 중복 판정에서 가린다
+  const masks = [];
+  const vol = /フォロワー\s*[\d,]+|[(（]\s*[\d,]+\s*件\s*[)）]|全ての商品\s*\(\s*\d+\s*\)|^[:：\s]*\d[\d,]*\s*(円|%)$/;
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.children.length > 3) continue;
+    const t = (el.innerText || '').trim();
+    if (!t || t.length > 40 || !vol.test(t)) continue;
+    const rg = document.createRange();
+    rg.selectNodeContents(el);
+    const r = rg.getBoundingClientRect();   // 글자가 차지한 부분만
+    if (r.width <= 0 || r.height <= 0 || r.width > 600 || r.top + window.scrollY > H) continue;
+    masks.push([Math.round(r.left + window.scrollX) - 6, Math.round(r.top + window.scrollY) - 4,
+                Math.round(r.width) + 12, Math.round(r.height) + 8]);
+    if (masks.length >= 300) break;
+  }
   return {
+    masks,
     height: Math.round(H),
     title: document.title,
     text: (document.body.innerText || '').slice(0, 4000),
@@ -166,6 +182,42 @@ def dhash(img: Image.Image) -> int:
 
 def bits(a: int, b: int) -> int:
     return bin(a ^ b).count("1")
+
+
+# 플랫폼 공통 머리글(라쿠텐은 위쪽 광고 띠 포함)은 브랜드와 상관없이 바뀌어서 비교에서 뺀다
+HEADER_PX = {"qoo10": 45, "rakuten": 150}
+
+
+def apply_masks(imgs: list[Image.Image], masks: list, header: int = 0) -> list[Image.Image]:
+    """페이지 좌표의 가림 상자를 조각들에 흰색으로 칠한 사본."""
+    from PIL import ImageDraw
+    out, top = [], 0
+    for im in imgs:
+        im = im.copy()
+        dr = ImageDraw.Draw(im)
+        if header > top:
+            dr.rectangle((0, 0, im.width, min(im.height, header - top)), fill="white")
+        for x, y, w, h in masks or []:
+            if y + h > top and y < top + im.height:
+                dr.rectangle((x, y - top, x + w, y - top + h), fill="white")
+        out.append(im)
+        top += im.height
+    return out
+
+
+def product_tiles(rec: dict, n: int, seg: int, ratio: float = 0.25) -> set[int]:
+    """상품 목록 구역이 많이 걸친 조각 번호 (가격·순위·품절이 매일 바뀌어서 본문 비교에서 뺀다)."""
+    bands = rec.get("product_bands") or []
+    if isinstance(bands, str):
+        import ast
+        bands = ast.literal_eval(bands)
+    H = int(rec.get("height") or n * seg)
+    out = set()
+    for i in range(n):
+        a, b = i * seg, min((i + 1) * seg, H)
+        if sum(max(0, min(b, y1) - max(a, y0)) for y0, y1 in bands) >= ratio * max(1, b - a):
+            out.add(i)
+    return out
 
 
 def stack_top(imgs: list[Image.Image], top_px: int, width: int = 320) -> Image.Image | None:
@@ -237,12 +289,18 @@ def unchanged(prev: dict, rec: dict, imgs: list[Image.Image], drive, cc: dict) -
     if abs(len(h1) - len(h2)) > 1:
         return False, "페이지 길이 바뀜"
     top_px, q = cc.get("top_px", 4000), cc["webp_quality"]
-    cur_top = stack_top([webp_roundtrip(im, q) for im in imgs], top_px)
-    prev_top = stack_top(load_tiles(prev, drive), top_px)
+    masks = (rec.get("masks") or []) + (prev.get("masks") or [])
+    header = HEADER_PX.get(rec["platform"], 0)
+    cur_top = stack_top(apply_masks([webp_roundtrip(im, q) for im in imgs], masks, header), top_px)
+    prev_top = stack_top(apply_masks(load_tiles(prev, drive), masks, header), top_px)
     if top_changed(prev_top, cur_top, cc):
         return False, "상단 배너 바뀜"
-    same = sum(1 for a, b in zip(h1, h2) if bits(a, b) <= 12)
-    if same / max(len(h1), len(h2)) < cc["unchanged_ratio"]:
+    # 본문: 상품 목록 조각은 빼고, 나머지 조각이 하나라도 눈에 띄게 달라지면 바뀐 것
+    seg = cc["segment"]
+    skip = product_tiles(prev, len(h1), seg) | product_tiles(rec, len(h2), seg)
+    limit = cc.get("body_bits", 16)
+    idx = [i for i in range(min(len(h1), len(h2))) if i not in skip]
+    if any(bits(h1[i], h2[i]) > limit for i in idx):
         return False, "본문 바뀜"
     return True, ""
 
@@ -403,7 +461,7 @@ def main():
         rec = {"id": job["cid"], "platform": plat, "brand": b["id"], "date": today,
                "time": now.strftime("%H:%M"), "url": b["url"], "title": info["title"],
                "promo": promo, "width": cc["width"], "height": info["height"],
-               "links": info["links"], "hashes": r["hashes"],
+               "links": info["links"], "hashes": r["hashes"], "masks": [m for m in info.get("masks", []) if m[1] < cc.get("top_px", 4000)],
                "product_bands": regions.product_bands(info["links"], info["height"], plat)}
         d = get_drive()
         same, why = unchanged(prev, rec, imgs, d, cc) if prev else (False, "첫 수집")
@@ -612,7 +670,8 @@ def capture_worker(jobs: list[dict], cc: dict, tmpdir: str) -> list[dict]:
                 tp = Path(tmpdir) / f"{cid}_thumb.webp"
                 thumb.save(tp, "WEBP", quality=70)
                 out.append({"cid": cid, "info": info, "files": files, "heights": [im.height for im in imgs],
-                            "hashes": [dhash(im) for im in imgs], "thumb": str(tp)})
+                            "hashes": [dhash(im) for im in apply_masks(imgs, info.get("masks"), HEADER_PX.get(job["plat"], 0))],
+                            "thumb": str(tp)})
             except Exception as e:
                 out.append({"cid": cid, "error": (str(e).splitlines() or ["알 수 없는 오류"])[0][:200]})
             finally:
