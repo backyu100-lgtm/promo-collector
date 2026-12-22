@@ -341,6 +341,21 @@ def capture(page, url, cc):
     return info, tiles
 
 
+def prune_unchanged(data: dict, days: int) -> int:
+    """'변화 없음' 기록은 days일이 지나면 지운다. 원본 캡처를 가리킬 뿐이라 드라이브 조각은 건드리지 않음.
+    AI 분석이 끝난 기록은 남긴다."""
+    if days is None or days < 0:
+        return 0
+    cut = (dt.datetime.now(KST).date() - dt.timedelta(days=days)).isoformat()
+    caps = data["captures"]
+    keep = [c for c in caps
+            if not (c.get("same_as") and c.get("date", "") < cut
+                    and (c.get("ai") or {}).get("status") != "done")]
+    n = len(caps) - len(keep)
+    data["captures"] = keep
+    return n
+
+
 def delete(ids: set[str], data: dict, drive) -> None:
     """잘못 수집된 캡처 삭제. 원본을 지우면 그 원본과 '같은 화면'으로 기록된 것도 함께 지운다."""
     caps = data["captures"]
@@ -525,6 +540,9 @@ def main():
                 print(f"  ⛔ {e} — 기본 분석은 여기까지, 남은 건은 결재함 버튼으로 나중에", flush=True)
                 break
 
+    n = prune_unchanged(data, cc.get("unchanged_keep_days", 7))
+    if n:
+        print(f"🧹 {cc.get('unchanged_keep_days', 7)}일 지난 '변화 없음' 기록 {n}건 정리")
     save_data(data, cfg, pw)
     if args.auto and results:
         marker.write_text(today)
