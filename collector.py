@@ -406,6 +406,15 @@ def main():
     drive = drv.Drive() if use_drive else None
     print(f"저장 위치: {'구글 드라이브' if use_drive else 'docs/tiles (로컬 테스트)'} / 암호화: {'켜짐' if pw else '꺼짐'}")
 
+    # 채팅 등에서 올려둔 삭제 대기 목록(docs/data/delete_queue.json)이 있으면 먼저 처리
+    q = DOCS / "data" / "delete_queue.json"
+    if q.exists():
+        ids = set(json.loads(q.read_text() or "[]"))
+        if ids:
+            print(f"🗑 삭제 대기 목록 {len(ids)}건 처리")
+            delete(ids, data, drive)
+            save_data(data, cfg, pw)
+        q.unlink()
     if args.delete:
         delete({x.strip() for x in args.delete.split(",") if x.strip()}, data, drive)
         save_data(data, cfg, pw)
