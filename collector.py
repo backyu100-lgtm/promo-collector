@@ -290,6 +290,13 @@ def unchanged(prev: dict, rec: dict, imgs: list[Image.Image], drive, cc: dict) -
         return False, "페이지 길이 바뀜"
     top_px, q = cc.get("top_px", 4000), cc["webp_quality"]
     masks = (rec.get("masks") or []) + (prev.get("masks") or [])
+    # 상단 4000px 안에 상품 목록(注目商品 등)이 있으면 그 줄도 가린다 — 상품 사진·리뷰 수가 매일 바뀜
+    for r_ in (rec, prev):
+        bands = r_.get("product_bands") or []
+        if isinstance(bands, str):
+            import ast
+            bands = ast.literal_eval(bands)
+        masks += [[0, y0, cc["width"], y1 - y0] for y0, y1 in bands if y0 < top_px]
     header = HEADER_PX.get(rec["platform"], 0)
     cur_top = stack_top(apply_masks([webp_roundtrip(im, q) for im in imgs], masks, header), top_px)
     prev_top = stack_top(apply_masks(load_tiles(prev, drive), masks, header), top_px)
